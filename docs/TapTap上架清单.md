@@ -1,5 +1,64 @@
 # TapTap 上架清单（个人开发者 · 开放试玩）
 
+## 〇、后台项目已创建（2026-12-07）
+
+| 项 | 值 |
+| --- | --- |
+| 开发者 ID | 566069 |
+| 厂商名 | tuhuagames的工作室（认证开发者 · 个人主体） |
+| 游戏 ID | **1138970** |
+| 游戏名 | 下班大结果 |
+| 版本号 | V-20261207 |
+| 当前状态 | 草稿 · **商店资料必填项已完成（可提审）** |
+| 后台地址 | https://developer.taptap.cn/v3/566069/app/1138970/store/update |
+
+**已通过 CLI 写入并生效的字段**（`app analyze-status` blockers / suggestions 均为空）：
+
+| 字段 | 值 |
+| --- | --- |
+| title | 下班大结果 |
+| description | 完整游戏简介（见下文第二节） |
+| icon | `assets/icon-512.png`（旧默认图标已替换） |
+| banner_4 | `assets/banner-1920x1080.png`（1920×1080 16:9，脚本生成） |
+| screenshots | 6 张 1080×1920（主界面 / 任务 / 一人公司 / 结算 / 图鉴 / 手搓） |
+| promotion_material_type | BANNER_4 |
+| promotion_text | 18:00 准时下班，就是大结果 |
+| developer_message | 开发者的话（已填） |
+| age_grade | 12 → 服务端接受，但**资质侧仍提示"待补齐"**，说明需走 `qualification submit-age-grade` 正式提交 |
+| 平台/玩法事实 | Android、不联网、无内购、无 IP 代理、不接 AI 生成 |
+
+**新增脚本**：
+- `scripts/make-banner.js` —— 生成 1920×1080 横版宣传图（puppeteer 渲染，输出 `assets/banner-1920x1080.png`）
+- `scripts/bind-assets.js` —— 读素材库查询结果，生成 `save-changes` 的 changes JSON
+
+**仍待处理（都在资质 / 包体侧，不在资料侧）**：
+- 包体类型声明（`declared_package_types` 为空，需声明 `apk`）
+- 资质：隐私合规（必填）、AI 接入声明（必填）、适龄分级（必填待提交）、防沉迷（待确认）、版号 / ICP / 授权材料（待确认）
+- 游戏包体上传（需先完成防沉迷接入后重新打包）
+
+## 〇·二、CLI 使用备忘（重要）
+
+```bash
+npm i -g @taptap/cli --registry=https://registry.npmjs.org/
+taptap-cli auth login          # 输出授权链接，浏览器确认即可（凭据存本地）
+taptap-cli developer +list
+taptap-cli app analyze-status  --dev-id 566069 --app-id 1138970
+taptap-cli app +readiness      --dev-id 566069 --app-id 1138970
+taptap-cli app get-module      --dev-id 566069 --app-id 1138970 --data '{"module_id":"assets-upload"}'
+taptap-cli upload ./a.png      --app-id 1138970 --dev-id 566069 --yes
+taptap-cli app save-changes    --dev-id 566069 --app-id 1138970 --data @changes.json --idempotency-key <key> --yes
+taptap-cli qualification get-assessment --dev-id 566069 --app-id 1138970
+```
+
+**踩坑**：
+- 模块 ID 闭集：`basic-info` / `assets-upload` / `profile-promotion` / `release-settings` / `package` / `developer-info` / `other-settings` / `platform-status` / `windows-exclusive`
+- 素材场景名：`icon` / `screenshot` / `header_banner` / `square_banner`（不是 banner_4）
+- 图片 value 必须带完整 `info`（size/format/width/height/image_ave.rgb 五项）
+- `save-changes` 必须带 `expected`（read-before-write），当前值从 `get-module` 的 `current_value` 原样回填；`expected: null` 只对未填字段有效
+- `age_grade` 必须是**整数**，传 `"12"` / `"12+"` 都报 400
+- 浏览器上传走文件对话框行不通（无 set_input_files），**一切素材与包体用 CLI**
+
+
 ## 一、通道选择
 
 本作是**纯单机、无联网、无内购、无广告**的游戏，对应 TapTap 官方文档的「案例 4」：
@@ -8,6 +67,60 @@
 
 **不需要版号、不需要软著、不需要 ICP 备案。** 这是个人开发者最省钱的合规路径。
 但注意：「开放试玩」意味着**不能开放下载、不能开内购**，只能试玩。要正式商业化（收费/广告）必须走版号。
+
+## 一·五、硬门槛：必须接入实名认证 + 防沉迷（当前版本不满足）
+
+⚠️ **这是上架前必须先解决的阻塞项。**
+
+TapTap 官方文档原文：
+
+> 必须在游戏内建立实名认证系统，注册游戏账号需提供真实有效的身份信息进行验证。
+
+> 提供包体测试、下载，必须完善未成年人防沉迷系统，并提供**未成年人防沉迷系统接入视频证明**。
+
+注意第二条：审核要看你**录屏**证明实名流程能跑通。光在后台勾选合规声明过不了。
+
+**技术实现（官方 SDK）**：
+
+```gradle
+dependencies {
+    implementation 'com.taptap.sdk:tap-core:4.11.0'
+    implementation 'com.taptap.sdk:tap-login:4.11.0'
+    implementation 'com.taptap.sdk:tap-compliance:4.11.0'
+}
+```
+
+SDK 会自动往 Manifest 合并两个权限：
+
+| 权限 | 用途 |
+| --- | --- |
+| `android.permission.INTERNET` | 访问合规认证服务 |
+| `android.permission.ACCESS_NETWORK_STATE` | 判断网络是否可用 |
+
+**这对当前版本的两个影响：**
+
+1. **「零权限」不再是零权限** —— 包体会带 INTERNET。隐私政策必须同步改写（要写明会联网做实名认证）。
+2. **纯离线体验被打破** —— 首次进入必须联网完成实名，之后才进游戏。断网无法启动。
+
+**前置依赖（顺序不能颠倒）：**
+
+```
+TapTap 账号实名 → 开发者入驻审核 → 后台创建游戏 → 拿到 Client ID / Client Token
+   → 后台「游戏服务 > 开发与构建 > 合规认证」选「暂无版号」开通
+   → 后台配置签名证书 MD5（否则快速认证报「授权失败」）
+   → 改 Android 工程接 SDK → 重新打包 → 录屏 → 提审
+```
+
+**Client ID / Client Token 只能在你自己的开发者后台拿到**，我无法代生成。所以这一步必须你先在后台建好游戏，我才能接着改代码。
+
+## 一·六、备选方案：H5 快速上架（创意工坊）
+
+如果不想接 SDK 破坏「纯离线」定位，可以走 H5/小游戏「快速上架」通道：
+
+- 优点：后台入口不同，材料清单不同，可能流程更轻
+- 缺点：现在 H5 上架**需要备案**（社区反馈审核很慢，两天起步）；游戏要重新按 H5 容器适配；同样绕不开实名与防沉迷
+
+两条路都要实名，**没有纯离线豁免的路径**。
 
 ## 二、后台填写（可直接复制）
 
@@ -78,13 +191,32 @@
 | 版权问题（最常见） | 零外部素材，美术音效全代码生成 |
 | 敏感内容 | 自嘲式职场幽默，无政治、无真实企业/品牌、无暴力色情赌博 |
 | 大量空白界面 | 每屏都有内容，无空页面 |
-| 隐私 / 防沉迷缺失 | 后台勾选合规声明 + 附隐私政策链接 |
+| 隐私 / 防沉迷缺失 | **未接入，当前会被驳回** —— 见「一·五」，必须接 TapSDK 合规认证并录屏 |
+| 隐私政策与线上不符 | 接 SDK 后包体会联网，隐私政策必须写明实名认证会联网，不能再写「不联网」 |
 | 闪退 / 报错 | 已用 Edge headless 跑通完整流程，无 JS 报错 |
 
 ## 五、注意事项
 
-1. **不要加排行榜、分享、好友等联网功能** —— 一旦联网就会触发 ICP 备案 + 版号要求。
+1. **不要加排行榜、分享、好友等联网功能** —— 一旦联网就会触发 ICP 备案 + 版号要求。实名认证的联网属于合规豁免，不算在内。
 2. **不要加广告 SDK** —— 有广告即视为商业化，需要版号。
 3. 首次提交建议先传 debug 包自测，再换正式签名包。
 4. 上架后**每周小更新一次**（新增大结果 / 数值调整），持续更新 = 持续曝光。
 5. 开发者身份需完成 TapTap 实名认证，个人主体即可。
+6. **接了 TapSDK 就必须同步改隐私政策** —— 当前版本写的是「本游戏不联网」，接了实名认证后这句话不成立，属于虚假陈述。
+
+## 六、当前阻塞清单（按顺序）
+
+| # | 事项 | 谁来做 | 状态 |
+| --- | --- | --- | --- |
+| 1 | TapTap 账号实名认证 | 小智 | ✅ 已认证开发者 |
+| 2 | 开发者入驻审核 | 小智提交 / 平台审 | ✅ 已通过（个人主体） |
+| 3 | 后台创建游戏项目 1138970 | 已完成 | ✅ |
+| 4 | 后台开通合规认证（选「暂无版号」） | 小智 | ⬜ **下一步，能拿到 Client ID** |
+| 5 | 后台配置签名证书 MD5 | 小智 | ⬜ |
+| 6 | Android 工程接入 TapSDK 三件套 | 我 | 待 4 完成后可做 |
+| 7 | 改写隐私政策（写明实名联网） | 我 | 待 6 |
+| 8 | 重新构建 release 签名 APK | 我（云端 Actions） | 待 6 |
+| 9 | 上传宣传图 + 游戏截图 | 小智（拖文件，我无法操作系统文件对话框） | ⬜ |
+| 10 | 上传 APK 包体 | 小智 | 待 8 |
+| 11 | 录屏：实名认证 + 防沉迷完整流程 | 小智（需真机） | 待 8 |
+| 12 | 提交审核 | 小智 | 待 9-11 |
