@@ -26,8 +26,11 @@ android {
                 storeFile ks
                 // AGP 默认按 JKS 解析；PKCS12 格式（.p12/.pfx）必须显式声明 storeType，
                 // 否则 assembleRelease 报 "Keystore was tampered with, or password was incorrect"
+                // 必须用 `storeType = ...` 赋值写法：`storeType (...)` 会被 Groovy
+                // 解析成方法调用，把布尔表达式当参数传进去，
+                // 报 "Could not find method storeType() for arguments [true]"。
                 def lower = ks.name.toLowerCase()
-                storeType (lower.endsWith(".p12") || lower.endsWith(".pfx")) ? "PKCS12" : "JKS"
+                storeType = (lower.endsWith(".p12") || lower.endsWith(".pfx")) ? "PKCS12" : "JKS"
                 storePassword System.getenv("KEYSTORE_PASSWORD")
                 keyAlias System.getenv("KEY_ALIAS")
                 keyPassword System.getenv("KEY_PASSWORD")
