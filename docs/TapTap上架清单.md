@@ -9,7 +9,7 @@
 | 游戏 ID | **1138970** |
 | 游戏名 | 下班大结果 |
 | 版本号 | V-20261207 |
-| 当前状态 | 草稿 · **商店资料必填项已完成（可提审）** |
+| 当前状态 | 草稿 · 资料完成 · **4 项必填资质全部提交审核（reviewing）** · 待传包体 |
 | 后台地址 | https://developer.taptap.cn/v3/566069/app/1138970/store/update |
 
 **已通过 CLI 写入并生效的字段**（`app analyze-status` blockers / suggestions 均为空）：
@@ -24,17 +24,29 @@
 | promotion_material_type | BANNER_4 |
 | promotion_text | 18:00 准时下班，就是大结果 |
 | developer_message | 开发者的话（已填） |
-| age_grade | 12 → 服务端接受，但**资质侧仍提示"待补齐"**，说明需走 `qualification submit-age-grade` 正式提交 |
+| age_grade | **12 周岁+**（后台「资质认证 → 游戏适龄分级」提交，状态 reviewing） |
 | 平台/玩法事实 | Android、不联网、无内购、无 IP 代理、不接 AI 生成 |
 
 **新增脚本**：
 - `scripts/make-banner.js` —— 生成 1920×1080 横版宣传图（puppeteer 渲染，输出 `assets/banner-1920x1080.png`）
 - `scripts/bind-assets.js` —— 读素材库查询结果，生成 `save-changes` 的 changes JSON
 
-**仍待处理（都在资质 / 包体侧，不在资料侧）**：
-- 包体类型声明（`declared_package_types` 为空，需声明 `apk`）
-- 资质：隐私合规（必填）、AI 接入声明（必填）、适龄分级（必填待提交）、防沉迷（待确认）、版号 / ICP / 授权材料（待确认）
-- 游戏包体上传（需先完成防沉迷接入后重新打包）
+**资质侧已完成（2026-12-07 晚）**：
+
+| 资质项 | 是否必填 | 处理方式 | 当前状态 |
+| --- | --- | --- | --- |
+| 隐私合规 | 必填 | GitHub Pages 公开链接 `https://tuhua1993.github.io/offwork-big-result/privacy.html` | reviewing |
+| 防沉迷 | 必填 | 后台选「暂未接入」+ 不接中宣部实名 | reviewing |
+| AI 接入声明 | 必填 | 声明不接入生成式 AI（无证明材料要求） | reviewing |
+| 适龄分级 | 必填 | 12 周岁+ | reviewing |
+| 游戏版号 | **可选** | 无需提供 | — |
+| ICP 备案 | **可选** | 不联网故不触发 | — |
+| 软件著作权 | **可选** | 无需提供 | — |
+
+**关键结论修正**：本作**不需要版号、不需要 ICP、不需要软著、也不需要接 TapSDK 实名认证**。TapTap 防沉迷资质支持「暂未接入」选项，纯离线无充值单机游戏适用。此前"必须接 TapSDK 改代码重打包"的判断有误，已作废。
+
+**仍待处理**：
+- 游戏包体上传（第 5 项）。当前 `dist/*-debug.apk` 为 debug 签名，正式上架需先配 4 个 GitHub Secrets 出 release 签名包
 
 ## 〇·二、CLI 使用备忘（重要）
 
