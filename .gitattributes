@@ -1,0 +1,25 @@
+# 默认：按文本处理，检出时使用平台原生换行
+* text=auto
+
+# 这些文件在 Linux 构建机上执行，必须保持 LF（否则 gradlew 会报 bad interpreter）
+gradlew        text eol=lf
+*.sh           text eol=lf
+*.gradle       text eol=lf
+*.yml          text eol=lf
+*.properties   text eol=lf
+*.java         text eol=lf
+*.json         text eol=lf
+*.js           text eol=lf
+*.html         text eol=lf
+*.css          text eol=lf
+
+# Windows 专用脚本保持 CRLF
+gradlew.bat    text eol=crlf
+
+# 二进制文件不做换行转换
+*.png          binary
+*.jpg          binary
+*.jks          binary
+*.keystore     binary
+*.apk          binary
+*.aab          binary

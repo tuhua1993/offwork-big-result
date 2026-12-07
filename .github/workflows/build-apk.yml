@@ -1,0 +1,82 @@
+name: Build APK
+
+# 触发方式：
+#   1. 手动：GitHub 仓库 → Actions → Build APK → Run workflow
+#   2. 推送 tag：git tag v1.0.1 && git push origin v1.0.1
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    tags: ['v*']
+
+jobs:
+  apk:
+    name: 打包安卓安装包
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 安装 Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: 安装 JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: 安装 Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: 补齐 SDK 组件
+        run: |
+          sdkmanager --install "platforms;android-35" "build-tools;35.0.0"
+          yes | sdkmanager --licenses || true
+
+      - name: 安装依赖
+        run: npm ci
+
+      - name: 构建网页产物
+        run: node scripts/build-web.js
+
+      - name: 同步到 Android 工程
+        run: npx cap sync android
+
+      # 正式签名：仓库需配置 4 个 Secrets（见 docs/云端打包指南.md）
+      # 未配置时自动跳过，产出 debug 签名包（可安装、可上传 TapTap 开放试玩）
+      - name: 还原签名密钥
+        if: ${{ secrets.KEYSTORE_BASE64 != '' }}
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          echo "KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+
+      - name: 打包 APK
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon --stacktrace
+
+      - name: 打印产物信息
+        run: |
+          ls -lh android/app/build/outputs/apk/release/*.apk
+          APK=$(ls android/app/build/outputs/apk/release/*.apk | head -1)
+          echo "APK 大小: $(du -h "$APK" | cut -f1)"
+          if [ -n "$KEYSTORE_FILE" ]; then echo "签名: release（正式）"; else echo "签名: debug（未配置 Secrets）"; fi
+
+      - name: 上传 APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: offwork-big-result-apk
+          path: android/app/build/outputs/apk/release/*.apk
+          if-no-files-found: error

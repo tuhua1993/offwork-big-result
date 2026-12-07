@@ -1,0 +1,15 @@
+{
+  "appId": "com.xiaozhi.offworkbigresult",
+  "appName": "下班大结果",
+  "webDir": "www",
+  "bundledWebRuntime": false,
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "backgroundColor": "#2f3640",
+    "allowMixedContent": false,
+    "captureInput": true,
+    "webContentsDebuggingEnabled": false
+  }
+}

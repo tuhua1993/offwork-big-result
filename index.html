@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#2f3640">
+<title>下班大结果</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="stage">
+  <canvas id="game" width="540" height="960"></canvas>
+
+  <!-- 局内覆盖层 -->
+  <div id="hud" class="hidden">
+    <div id="taskcard" class="hidden">
+      <div class="tc-text" id="tc-text"></div>
+      <div class="tc-bar"><i id="tc-fill"></i></div>
+      <div class="tc-actions" id="tc-actions"></div>
+    </div>
+    <button id="btn-coffee" class="round-btn" type="button">☕<span id="coffee-n">3</span></button>
+    <button id="btn-pause" class="round-btn small" type="button">Ⅱ</button>
+    <div id="toast"></div>
+  </div>
+
+  <!-- 摇杆 -->
+  <div id="stick" class="hidden"><i id="stick-knob"></i></div>
+
+  <!-- 大结果横幅 -->
+  <div id="banner" class="hidden">
+    <div class="bn-tag">大结果 GET</div>
+    <div class="bn-icon" id="bn-icon"></div>
+    <div class="bn-name" id="bn-name"></div>
+    <div class="bn-desc" id="bn-desc"></div>
+  </div>
+
+  <!-- 菜单 -->
+  <section id="scr-menu" class="screen">
+    <div class="title-wrap">
+      <div class="logo">下班<span>大结果</span></div>
+      <div class="sub">手搓人生大结果</div>
+    </div>
+    <div class="card day-card">
+      <div class="row-between">
+        <b id="m-day">第 1 天</b>
+        <span id="m-season" class="dim">试用期的第 1 / 30 天</span>
+      </div>
+      <div class="prog"><i id="m-prog"></i></div>
+      <div class="dim small" id="m-hint">下班后别闲着，去手搓工坊看看</div>
+    </div>
+    <div class="card wish-card">
+      <div class="dim small">还没到手的大结果</div>
+      <div id="m-wish" class="wish-list"></div>
+    </div>
+    <div class="menu-btns">
+      <button class="btn primary big" id="btn-start" type="button">上班</button>
+      <div class="row2">
+        <button class="btn" id="btn-shop" type="button">🧶 手搓工坊</button>
+        <button class="btn" id="btn-book" type="button">🗂️ 大结果图鉴</button>
+      </div>
+      <div class="row2">
+        <button class="btn ghost" id="btn-help" type="button">玩法说明</button>
+        <button class="btn ghost" id="btn-set" type="button">设置</button>
+      </div>
+    </div>
+    <div class="foot dim">手搓值 <b id="m-hc">0</b></div>
+  </section>
+
+  <!-- 早餐 -->
+  <section id="scr-breakfast" class="screen hidden">
+    <div class="panel">
+      <h2>今天早餐吃什么？</h2>
+      <p class="dim">选对了，一整天不烧心。</p>
+      <div id="bf-list" class="stack"></div>
+      <button class="btn ghost" id="bf-back" type="button">算了，先回工位</button>
+    </div>
+  </section>
+
+  <!-- 结算 -->
+  <section id="scr-result" class="screen hidden">
+    <div class="panel">
+      <div class="res-head" id="res-head">第 1 天</div>
+      <div class="grade" id="res-grade">A</div>
+      <div class="res-verdict" id="res-verdict"></div>
+      <div class="stat-list" id="res-stats"></div>
+      <div id="res-got" class="got-list"></div>
+    </div>
+    <div class="fixed-row">
+      <button class="btn primary" id="res-next" type="button">明天继续</button>
+      <button class="btn ghost" id="res-shop" type="button">去手搓工坊</button>
+    </div>
+  </section>
+
+  <!-- 工坊 -->
+  <section id="scr-shop" class="screen hidden">
+    <div class="panel wide">
+      <div class="row-between">
+        <h2>手搓工坊</h2>
+        <div class="hc-pill">🧶 <b id="shop-hc">0</b></div>
+      </div>
+      <p class="dim small">AI 一秒出图，你手搓一件。做出来的东西，件件都有用。</p>
+      <div id="shop-list" class="shop-list"></div>
+    </div>
+    <button class="btn primary fixed-btn" id="shop-back" type="button">回去上班</button>
+  </section>
+
+  <!-- 图鉴 -->
+  <section id="scr-book" class="screen hidden">
+    <div class="panel wide">
+      <div class="row-between">
+        <h2>大结果图鉴</h2>
+        <div class="hc-pill"><b id="book-n">0</b> / 25</div>
+      </div>
+      <div id="book-grid" class="book-grid"></div>
+    </div>
+    <button class="btn primary fixed-btn" id="book-back" type="button">回去上班</button>
+  </section>
+
+  <!-- 说明 -->
+  <section id="scr-help" class="screen hidden">
+    <div class="panel wide">
+      <h2>玩法说明</h2>
+      <ul class="help-list">
+        <li><b>目标</b>：熬到 17:00 之后，跑到最下面中间的<b>打卡机</b>下班。18:00 没打卡 = 被迫加班。</li>
+        <li><b>班味</b>：坐工位会涨班味，涨满 100 变成「脆皮青年」，今天直接报废。班味越低，结算分越高。</li>
+        <li><b>手搓</b>：去<b>茶水间 / 咖啡角 / 楼梯间</b>站着不动就是手搓，能降班味、攒手搓值。</li>
+        <li><b>老板</b>：老板前面那片黄色是视野。被扫到且你不在工位上 → 被抓，班味 +12 并被留住。</li>
+        <li><b>楼梯间</b>：老板看不到，最安全，但手搓效率低。茶水间效率高，但老板会路过。</li>
+        <li><b>任务</b>：屏幕上方弹出任务卡，按提示跑到<b>发光区域</b>，或者点卡片上的按钮。</li>
+        <li><b>手搓工坊</b>：下班后用手搓值升级 8 件手作，件件加属性。</li>
+        <li><b>大结果</b>：25 个大结果等你收集。撑过 30 天，解锁「一人公司」。</li>
+      </ul>
+      <h3>操作</h3>
+      <p class="dim small">手机：按住屏幕任意位置拖动 = 移动。<br>电脑：WASD 或方向键移动，鼠标点击按钮。</p>
+    </div>
+    <button class="btn primary fixed-btn" id="help-back" type="button">知道了</button>
+  </section>
+
+  <!-- 教程 -->
+  <section id="scr-tutor" class="screen hidden">
+    <div class="panel">
+      <div class="tutor-step" id="tutor-step">入职培训 1/3</div>
+      <div class="tutor-icon" id="tutor-icon"></div>
+      <h2 id="tutor-title"></h2>
+      <p id="tutor-text" class="dim"></p>
+      <button class="btn primary" id="tutor-next" type="button">下一步</button>
+    </div>
+  </section>
+
+  <!-- 暂停 -->
+  <section id="scr-pause" class="screen hidden">
+    <div class="panel">
+      <h2>带薪暂停</h2>
+      <div class="stack">
+        <button class="btn primary" id="pause-go" type="button">继续上班</button>
+        <button class="btn ghost" id="pause-quit" type="button">今天先溜了（不结算）</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 设置 -->
+  <section id="scr-set" class="screen hidden">
+    <div class="panel">
+      <h2>设置</h2>
+      <div class="set-row">
+        <span>音效</span>
+        <button class="btn small" id="set-sound" type="button">开</button>
+      </div>
+      <div class="dim small">本游戏为纯单机，不联网、不收集任何个人信息，进度仅保存在本机。</div>
+      <button class="btn danger" id="set-reset" type="button">清空存档</button>
+      <button class="btn primary" id="set-back" type="button">返回</button>
+    </div>
+  </section>
+
+  <!-- 结局 -->
+  <section id="scr-ending" class="screen hidden">
+    <div class="panel wide">
+      <div class="end-badge">🧍</div>
+      <h2 id="end-title">一人公司</h2>
+      <div id="end-lines" class="end-lines"></div>
+    </div>
+    <button class="btn primary fixed-btn" id="end-go" type="button">继续无尽打工</button>
+  </section>
+</div>
+
+<script src="js/data.js"></script>
+<script src="js/store.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/gfx.js"></script>
+<script src="js/game.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

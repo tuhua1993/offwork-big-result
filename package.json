@@ -1,0 +1,24 @@
+{
+  "name": "offwork-big-result",
+  "version": "1.0.0",
+  "description": "《下班大结果》—— 摸鱼潜行 + 大结果收集的单机解压游戏（HTML5，可直接打包 APK 上架 TapTap）",
+  "private": true,
+  "scripts": {
+    "build:web": "node scripts/build-web.js",
+    "icon": "node scripts/make-icon.js",
+    "smoke": "node scripts/smoke.js",
+    "cap:init": "npm run build:web && npx cap add android",
+    "cap:sync": "npm run build:web && npx cap sync android",
+    "apk:debug": "npm run cap:sync && cd android && ./gradlew assembleDebug",
+    "apk:release": "npm run cap:sync && cd android && ./gradlew assembleRelease"
+  },
+  "keywords": ["game", "html5", "capacitor", "taptap"],
+  "author": "",
+  "license": "UNLICENSED",
+  "devDependencies": {
+    "@capacitor/android": "^7.0.0",
+    "@capacitor/cli": "^7.0.0",
+    "@capacitor/core": "^7.0.0",
+    "puppeteer-core": "^26.0.0"
+  }
+}

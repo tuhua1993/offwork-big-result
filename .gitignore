@@ -1,0 +1,13 @@
+# 依赖与构建产物
+node_modules/
+www/
+
+# 签名密钥绝不能提交
+*.jks
+*.keystore
+keystore.properties
+
+# 本地临时
+.DS_Store
+Thumbs.db
+*.log
