@@ -16,6 +16,7 @@
       offer: [],          // 今日可选订单
       offerDay: 0,        // 上次刷新订单的天
       adCd: 0,            // 投流冷却剩余天数
+      hcHist: [],         // 近 3 天局内手搓值（用于订单"预计交期"提示）
       done: 0,            // 完成订单数
       failed: 0,          // 违约数
       ended: false        // 是否已达成小而美
@@ -44,6 +45,33 @@
     };
   }
 
+  /* 清洗：早期版本"手滑"分支漏赋值会让货币变 NaN（存进 localStorage 变成 null），
+   * 这里统一修回 0，避免老存档永久损坏。 */
+  function sanitize(d) {
+    var numKeys = ['day', 'hc', 'smellCarry', 'lastSmell'];
+    for (var i = 0; i < numKeys.length; i++) {
+      var k = numKeys[i];
+      if (typeof d[k] !== 'number' || !isFinite(d[k])) d[k] = 0;
+    }
+    if (d.day < 1) d.day = 1;
+    var coKeys = ['cash', 'earned', 'rep', 'ai', 'adCd', 'done', 'failed'];
+    for (var j = 0; j < coKeys.length; j++) {
+      var ck = coKeys[j];
+      if (typeof d.co[ck] !== 'number' || !isFinite(d.co[ck])) d.co[ck] = 0;
+    }
+    d.co.rep = Math.max(0, Math.min(100, d.co.rep));
+    d.co.ai = Math.max(0, Math.min(G.COMPANY.aiCost.length, d.co.ai));
+    var stKeys = ['pot', 'print', 'pie', 'ontimeStreak', 'played', 'perfect', 'comboBest', 'hardStreak'];
+    for (var m = 0; m < stKeys.length; m++) {
+      var sk = stKeys[m];
+      if (typeof d.stats[sk] !== 'number' || !isFinite(d.stats[sk])) d.stats[sk] = 0;
+    }
+    for (var c in d.crafts) {
+      if (typeof d.crafts[c] !== 'number' || !isFinite(d.crafts[c])) d.crafts[c] = 0;
+    }
+    return d;
+  }
+
   var data = blank();
 
   /* 补齐缺失字段（老存档平滑升级，不丢进度） */
@@ -66,7 +94,10 @@
         var raw = window.localStorage.getItem(KEY);
         if (raw) {
           var d = JSON.parse(raw);
-          if (d && d.v === 1) data = merge(blank(), d);
+          if (d && d.v === 1) {
+            data = merge(blank(), d);
+            sanitize(data);
+          }
         }
       } catch (e) { data = blank(); }
       return data;
@@ -81,8 +112,12 @@
     /* 升到某等级后某手作的效果倍率 */
     lv: function (id) { return data.crafts[id] || 0; },
 
-    /* 手搓值 */
-    addHc: function (n) { data.hc = Math.max(0, Math.round(data.hc + n)); },
+    /* 手搓值（防御 NaN / 非数字） */
+    addHc: function (n) {
+      var v = (typeof data.hc === 'number' && isFinite(data.hc) ? data.hc : 0) +
+              (typeof n === 'number' && isFinite(n) ? n : 0);
+      data.hc = Math.max(0, Math.round(v));
+    },
 
     /* 解锁大结果，返回是否为首次 */
     unlock: function (id) {

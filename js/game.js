@@ -336,7 +336,9 @@
       color = '#a7f3d0';
       G.audio.craft();
     } else {
+      // gain 必须赋值：漏了会导致 S.hc += undefined → NaN，存档货币永久损坏
       c.combo = 0;
+      gain = 0;
       label = '手滑了';
       color = '#ff8a5c';
       G.audio.warn();
@@ -470,7 +472,10 @@
 
   /* ---------- 结算 ---------- */
   function grade(total) {
-    return total >= 90 ? 'S' : total >= 72 ? 'A' : total >= 52 ? 'B' : total >= 32 ? 'C' : 'D';
+    // S 只给完美局：准时打卡(40) + 班味<20(30) + KPI 100(30) = 100。
+    // 阈值不能定在 92——那正好等于「准时 + 班味<40 + KPI 100」，会卡线，
+    // 实测手残玩家也能天天 S。96 保证只有满分能拿 S。
+    return total >= 96 ? 'S' : total >= 72 ? 'A' : total >= 52 ? 'B' : total >= 32 ? 'C' : 'D';
   }
 
   function finish(kind) {

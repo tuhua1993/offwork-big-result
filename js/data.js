@@ -30,7 +30,7 @@
     START_HOUR: 9,
     END_HOUR: 18,
     DAYS: 30,        // 一个赛季天数，通关后进入"一人公司"结局
-    VERSION: '2.0.0'
+    VERSION: '2.1.0'
   };
 
   /* 办公室地图：9 列 x 13 行
@@ -108,16 +108,16 @@
   G.TUNE = {
     startSmell: 30,
     smellMax: 100,
-    smellWork: 2.2,      // 坐工位每秒 +
+    smellWork: 1.5,      // 坐工位每秒 +（原 2.2：坐 32 秒就爆表，S 级不可达）
     smellIdle: 0.4,      // 走动/站立每秒 +
-    smellTea: -3.0,      // 茶水间每秒
-    smellCoffee: -3.4,
+    smellTea: -3.4,      // 茶水间每秒
+    smellCoffee: -4.0,
     smellStairs: -2.4,
     hcTea: 2.5,          // 茶水间每秒手搓值
     hcCoffee: 2.9,
     hcStairs: 1.2,       // 楼梯间最安全但效率低
-    kpiWork: 1.25,       // 坐工位每秒 KPI %
-    caughtSmell: 12,
+    kpiWork: 1.6,        // 坐工位每秒 KPI %（原 1.25：坐满要 80 秒，超过一局；1.8 又太松）
+    caughtSmell: 14,
     caughtFreeze: 1.2,
     caughtCooldown: 2.2,
     coffeeCount: 3,
@@ -164,9 +164,9 @@
     { id: 'boom',      name: '夯爆了',         icon: '💥', desc: '单日评级拿到 S' },
     { id: 'handcraft', name: '手搓大师',       icon: '🪡', desc: '单日手搓值达到 150' },
     { id: 'takeout',   name: '凑满外卖满减',   icon: '🧋', desc: '单日拿到 3 份外卖' },
-    { id: 'haull',     name: '中国购物开箱',   icon: '📦', desc: '单日收到 3 个快递' },
+    { id: 'haull',     name: '快递开箱自由',   icon: '📦', desc: '单日收到 3 个快递' },
     { id: 'coffee',    name: '咖啡续命',       icon: '☕', desc: '单日喝掉 3 杯咖啡' },
-    { id: 'toilet',    name: '带薪拉屎',       icon: '🚽', desc: '一天在茶水间待满 20 秒' },
+    { id: 'toilet',    name: '带薪如厕',       icon: '🚽', desc: '一天在茶水间待满 20 秒' },
     { id: 'afk',       name: '会上装掉线',     icon: '📵', desc: '开会时在会议室装掉线' },
     { id: 'pie',       name: '反向画饼',       icon: '🥮', desc: '开会时选"老板说得对"3 次' },
     { id: 'pot',       name: '甩锅成功',       icon: '🍳', desc: '累计甩出 5 口锅' },
@@ -229,7 +229,7 @@
     { id: 'rain',      name: '暴雨天',       icon: '🌧️', desc: '外卖快递堆成山，老板走得慢。', w: 6, minDay: 2, mod: { bossMul: 0.8, bias: { takeout: 3, express: 3 } } },
     { id: 'tea',       name: '下午茶',       icon: '🧁', desc: '茶水间降班味更快。', w: 6, minDay: 2, mod: { teaMul: 1.5 }, easy: true },
     { id: 'sleepy',    name: '全员犯困',     icon: '😪', desc: '老板也困，走得慢、看得近。', w: 6, minDay: 2, mod: { bossMul: 0.7, visionMul: 0.8 }, easy: true },
-    { id: 'inspect',   name: '总部视察',     icon: '🚨', desc: '老板和 HR 一起出动，盯得更紧。', w: 5, minDay: 9, mod: { hr: true, bossMul: 1.15, visionMul: 1.15 } }
+    { id: 'inspect',   name: '集团巡检',     icon: '🚨', desc: '老板和 HR 一起出动，盯得更紧。', w: 5, minDay: 9, mod: { hr: true, bossMul: 1.15, visionMul: 1.15 } }
   ];
 
   G.eventDef = function (id) {
@@ -263,16 +263,16 @@
     orderSlots: 3,                 // 同时可接订单上限
     offerCount: 3,                 // 每天刷几个新订单
     injectRate: 0.5,               // 局内手搓值灌入订单的比例（其余进工坊钱包）
-    lineCost: [300, 500, 800, 1200, 1700, 2300, 3000, 3800], // 按开通顺序递增
+    lineCost: [300, 500, 800, 1200, 1700, 2300, 3000, 3800], // 第 1 条免费，其后按开通顺序递增
     aiCost: [400, 900, 1600],
     aiDaily: [0, 40, 90, 160],     // AI 每天自动产出（全部进订单）
     aiPayPenalty: [0, 0.08, 0.16, 0.24], // AI 味越重，报价越低
     adCost: 200,
     adRep: 3,
     adCd: 2,                       // 投流冷却（天）
-    goalOrders: 15,
-    goalRep: 85,
-    goalCash: 5000
+    goalOrders: 12,
+    goalRep: 75,
+    goalCash: 2500
   };
 
   /* 结局文案 */

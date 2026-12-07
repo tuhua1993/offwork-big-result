@@ -139,16 +139,21 @@
       if (o.got >= o.need) {
         c.cash += o.pay;
         c.earned += o.pay;
-        c.rep = clampRep(c.rep + 4);
+        c.rep = clampRep(c.rep + 5);
         c.done++;
-        rep.settled.push({ ok: true, craft: o.craft, pay: o.pay, rep: 4 });
+        rep.settled.push({ ok: true, craft: o.craft, pay: o.pay, rep: 5 });
       } else {
         c.cash = Math.max(0, c.cash - o.penalty);
-        c.rep = clampRep(c.rep - 10);
+        c.rep = clampRep(c.rep - 8);
         c.failed++;
-        rep.settled.push({ ok: false, craft: o.craft, pay: -o.penalty, rep: -10, short: o.need - o.got });
+        rep.settled.push({ ok: false, craft: o.craft, pay: -o.penalty, rep: -8, short: o.need - o.got });
       }
     }
+
+    // 记录近 3 天局内手搓值，用于订单卡片上的"预计交期"提示。
+    // 注意：不能记录"实际灌入量"——手上没单时灌入量是 0，会把产能估成 0，
+    // 结果每张订单都显示"赶不上"，新手会以为公司接不了单。
+    c.hcHist = (c.hcHist || []).concat([hcDay]).slice(-3);
 
     if (c.adCd > 0) c.adCd--;
 
@@ -167,8 +172,35 @@
     return rep;
   }
 
+  /* 预计每天能入单多少：近 3 天日均手搓值 × 注入比例 + AI 流水线产出。
+   * 样本不足时按保守值估（每天约 110 手搓值）。 */
+  function injectAvg() {
+    var h = co().hcHist || [];
+    var avgHc = h.length ? 0 : 110;
+    if (h.length) {
+      var sum = 0;
+      for (var i = 0; i < h.length; i++) sum += h[i];
+      avgHc = sum / h.length;
+    }
+    return Math.max(20, Math.round(avgHc * K.injectRate + (K.aiDaily[co().ai] || 0)));
+  }
+
+  /* 预计还要几天交齐；返回 {days, risky} */
+  function etaOf(o) {
+    var left = o.need - o.got;
+    var days = Math.ceil(left / injectAvg());
+    var s = G.store.get();
+    var remain = o.dueDay - s.day;
+    return { days: days, remain: remain, risky: days > remain };
+  }
+
   /* ---------- 投资 ---------- */
-  function nextLineCost() { return K.lineCost[Math.min(lineCount(), K.lineCost.length - 1)]; }
+  /* 第一条产品线免费：营收只能从订单来，订单又必须先有产品线，不免费就是死锁 */
+  function nextLineCost() {
+    var n = lineCount();
+    if (n === 0) return 0;
+    return K.lineCost[Math.min(n - 1, K.lineCost.length - 1)];
+  }
 
   function buyLine(craftId) {
     var c = co();
@@ -230,6 +262,8 @@
     buyAi: buyAi,
     runAd: runAd,
     nextLineCost: nextLineCost,
+    injectAvg: injectAvg,
+    etaOf: etaOf,
     lineCount: lineCount,
     progress: progress,
     craftDef: craftDef

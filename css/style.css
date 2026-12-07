@@ -266,3 +266,6 @@ b { font-weight: 700; }
 .co-report .cr b { color: #2f3640; }
 .co-report .cr.good b { color: #059669; }
 .co-report .cr.bad b { color: #dc2626; }
+
+.co-s.risky { color: #dc2626; font-weight: 700; }
+.co-s.ok { color: #059669; }

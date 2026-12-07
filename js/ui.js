@@ -293,6 +293,9 @@
     $('co-done').textContent = c.done;
     $('co-fail').textContent = c.failed;
     $('co-ai').textContent = c.ai;
+    $('co-go1').textContent = K.goalOrders;
+    $('co-go2').textContent = K.goalRep;
+    $('co-go3').textContent = K.goalCash;
     var pr = G.Company.progress();
     $('co-g1').style.width = (pr.orders * 100) + '%';
     $('co-g2').style.width = (pr.rep * 100) + '%';
@@ -302,12 +305,16 @@
     var oh = '';
     c.orders.forEach(function (o) {
       var d = G.Company.craftDef(o.craft);
-      var left = o.dueDay - s.day;
+      var e = G.Company.etaOf(o);
       var pct = Math.min(100, Math.round(o.got / o.need * 100));
-      oh += '<div class="co-order' + (left <= 0 ? ' warn' : '') + '">' +
+      var etaTxt = e.days <= 0 ? '已交齐' : '约 ' + e.days + ' 天交齐';
+      var dueTxt = e.remain <= 0 ? '今天截止' : '还剩 ' + e.remain + ' 天';
+      oh += '<div class="co-order' + (e.risky ? ' warn' : '') + '">' +
         '<div class="co-ic">' + (d ? d.icon : '📦') + '</div>' +
         '<div class="co-mid"><div class="co-t">' + (d ? d.name : '订单') + ' ×' + o.need + '　💵 ' + o.pay + '</div>' +
-        '<div class="co-s">' + o.got + ' / ' + o.need + '　' + (left <= 0 ? '今天必须交齐' : '还剩 ' + left + ' 天') + '　违约金 ' + o.penalty + '</div>' +
+        '<div class="co-s">' + o.got + ' / ' + o.need + '　' + dueTxt + '　违约金 ' + o.penalty + '</div>' +
+        '<div class="co-s ' + (e.risky ? 'risky' : 'ok') + '">' + etaTxt +
+        (e.risky ? '　⚠️ 赶不上，要违约' : '') + '</div>' +
         '<div class="co-pbar"><i style="width:' + pct + '%"></i></div></div>' +
         '<button class="btn small" type="button" data-drop="' + o.id + '">弃单</button></div>';
     });
@@ -316,18 +323,21 @@
     // 今日新订单
     var fh = '';
     var full = c.orders.length >= K.orderSlots;
+    var avg = G.Company.injectAvg();
     c.offer.forEach(function (o) {
       var d = G.Company.craftDef(o.craft);
-      var days = o.dueDay - s.day;
-      fh += '<div class="co-order">' +
+      var e = G.Company.etaOf(o);
+      fh += '<div class="co-order' + (e.risky ? ' warn' : '') + '">' +
         '<div class="co-ic">' + (d ? d.icon : '📦') + '</div>' +
         '<div class="co-mid"><div class="co-t">' + (d ? d.name : '订单') + ' ×' + o.need + '　💵 ' + o.pay + '</div>' +
-        '<div class="co-s">' + days + ' 天内交齐　违约金 ' + o.penalty + '</div></div>' +
+        '<div class="co-s">' + e.remain + ' 天内交齐　违约金 ' + o.penalty + '</div>' +
+        '<div class="co-s ' + (e.risky ? 'risky' : 'ok') + '">按你近期日均入单 ' + avg + '，约需 ' + e.days + ' 天' +
+        (e.risky ? '　⚠️ 赶不上' : '') + '</div></div>' +
         '<button class="btn small primary" type="button" data-accept="' + o.id + '"' + (full ? ' disabled' : '') + '>' +
         (full ? '已满' : '接单') + '</button></div>';
     });
     $('co-offers').innerHTML = fh || '<div class="co-empty">' +
-      (G.Company.lineCount() ? '今天的单被接完了，明天再来。' : '还没有产品线。先在下面开通一条，才有订单可接。') + '</div>';
+      (G.Company.lineCount() ? '今天的单被接完了，明天再来。' : '还没有产品线。往下拉，<b>第一条免费开通</b>，开通后才有订单可接。') + '</div>';
 
     // 产品线
     var lh = '';
@@ -338,7 +348,7 @@
         '<div class="co-ic">' + cr.icon + '</div><div class="co-n">' + cr.name + '</div>' +
         (on ? '<span class="dim small">已开通</span>'
             : '<button class="btn small primary" type="button" data-line="' + cr.id + '"' +
-              (c.cash < price ? ' disabled' : '') + '>💵 ' + price + '</button>') + '</div>';
+              (c.cash < price ? ' disabled' : '') + '>' + (price ? '💵 ' + price : '免费开通') + '</button>') + '</div>';
     });
     $('co-lines').innerHTML = lh;
 
