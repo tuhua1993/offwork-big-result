@@ -54,13 +54,19 @@ jobs:
 
       # 正式签名：仓库需配置 4 个 Secrets（见 docs/云端打包指南.md）
       # 未配置时自动跳过，产出 debug 签名包（可安装、可上传 TapTap 开放试玩）
+      # 注意：secrets 不能用在 step 的 if 条件里（GitHub 拒绝解析），
+      # 所以把 secret 放进 env，在 shell 里判断是否为空。
       - name: 还原签名密钥
-        if: ${{ secrets.KEYSTORE_BASE64 != '' }}
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
         run: |
-          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
-          echo "KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            echo "KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+            echo "签名: release（正式）"
+          else
+            echo "签名: debug（未配置 Secrets）"
+          fi
 
       - name: 打包 APK
         env:
@@ -77,7 +83,6 @@ jobs:
           ls -lh android/app/build/outputs/apk/release/*.apk
           APK=$(ls android/app/build/outputs/apk/release/*.apk | head -1)
           echo "APK 大小: $(du -h "$APK" | cut -f1)"
-          if [ -n "$KEYSTORE_FILE" ]; then echo "签名: release（正式）"; else echo "签名: debug（未配置 Secrets）"; fi
 
       - name: 上传 APK
         uses: actions/upload-artifact@v4
