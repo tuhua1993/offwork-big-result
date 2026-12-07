@@ -16,15 +16,9 @@ android {
             ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
-    buildTypes {
-        release {
-            minifyEnabled false
-            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
-            // 签名密钥通过环境变量注入（GitHub Actions Secrets）。
-            // 未提供时自动回退 debug 签名，保证本地/CI 无密钥也能出包。
-            signingConfig System.getenv("KEYSTORE_FILE") ? signingConfigs.release : signingConfigs.debug
-        }
-    }
+    // signingConfigs 必须先于 buildTypes 声明：Groovy 按书写顺序求值，
+    // 若放到 buildTypes 之后，`signingConfigs.release` 会抛
+    // "Could not get unknown property 'release' for SigningConfig container"。
     signingConfigs {
         release {
             if (System.getenv("KEYSTORE_FILE")) {
@@ -38,6 +32,15 @@ android {
                 keyAlias System.getenv("KEY_ALIAS")
                 keyPassword System.getenv("KEY_PASSWORD")
             }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            // 签名密钥通过环境变量注入（GitHub Actions Secrets）。
+            // 未提供时自动回退 debug 签名，保证本地/CI 无密钥也能出包。
+            signingConfig System.getenv("KEYSTORE_FILE") ? signingConfigs.release : signingConfigs.debug
         }
     }
 }
