@@ -77,9 +77,11 @@ jobs:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
         run: |
           if [ -n "$KEYSTORE_BASE64" ]; then
-            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
-            echo "KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
-            echo "签名: release（正式）"
+            # 扩展名决定 storeType（app/build.gradle 里按后缀判断）：
+            # .p12/.pfx → PKCS12，其余 → JKS。当前密钥为 PKCS12。
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.p12"
+            echo "KEYSTORE_FILE=$RUNNER_TEMP/release.p12" >> "$GITHUB_ENV"
+            echo "签名: release（正式，PKCS12）"
           else
             echo "签名: debug（未配置 Secrets）"
           fi

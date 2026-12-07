@@ -7,8 +7,8 @@ android {
         applicationId "com.xiaozhi.offworkbigresult"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode 210
+        versionName "2.1.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -28,7 +28,12 @@ android {
     signingConfigs {
         release {
             if (System.getenv("KEYSTORE_FILE")) {
-                storeFile file(System.getenv("KEYSTORE_FILE"))
+                def ks = file(System.getenv("KEYSTORE_FILE"))
+                storeFile ks
+                // AGP 默认按 JKS 解析；PKCS12 格式（.p12/.pfx）必须显式声明 storeType，
+                // 否则 assembleRelease 报 "Keystore was tampered with, or password was incorrect"
+                def lower = ks.name.toLowerCase()
+                storeType (lower.endsWith(".p12") || lower.endsWith(".pfx")) ? "PKCS12" : "JKS"
                 storePassword System.getenv("KEYSTORE_PASSWORD")
                 keyAlias System.getenv("KEY_ALIAS")
                 keyPassword System.getenv("KEY_PASSWORD")
