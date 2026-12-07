@@ -60,38 +60,30 @@ docs/                 上架清单、隐私政策
 
 ## 打包 APK
 
-前置：Node 18+、JDK 17、Android Studio（装好 Android SDK，API 35 + Build-Tools）。
+### 推荐：GitHub Actions 云端打包（本地零安装）
+
+不需要 Android Studio / Android SDK，推送代码自动出包。完整步骤见 **[docs/云端打包指南.md](docs/云端打包指南.md)**。
+
+```bash
+git push                                   # 推送即触发
+# 或在 GitHub → Actions → Build APK → Run workflow 手动触发
+# 产物：Actions 运行页底部 Artifacts → app-release.apk
+```
+
+签名密钥通过 GitHub Secrets 注入（`KEYSTORE_BASE64` / `KEYSTORE_PASSWORD` / `KEY_ALIAS` / `KEY_PASSWORD`），未配置时自动回退 debug 签名。
+
+### 备选：本地打包
+
+需要 Node 18+、JDK 17、Android Studio（Android SDK API 35 + Build-Tools）。
 
 ```bash
 npm install
-npm run icon            # 生成 assets/icon-512.png（商店图标）
-npm run cap:init        # 首次：生成 android 工程
-node scripts/make-android-icons.js   # 写入各密度图标
-npm run cap:sync       # 每次改代码后同步
-npm run apk:debug      # 产物：android/app/build/outputs/apk/debug/app-debug.apk
-npm run apk:release    # 需先配置签名，见下
-```
-
-正式签名：
-
-```bash
-keytool -genkey -v -keystore offwork.jks -keyalg RSA -keysize 2048 -validity 10000 -alias offwork
-```
-
-然后在 `android/app/build.gradle` 的 `android {}` 中加入：
-
-```gradle
-signingConfigs {
-    release {
-        storeFile file("../../offwork.jks")
-        storePassword "你的密码"
-        keyAlias "offwork"
-        keyPassword "你的密码"
-    }
-}
-buildTypes {
-    release { signingConfig signingConfigs.release }
-}
+npm run icon                          # 生成 assets/icon-512.png（商店图标）
+npm run cap:init                      # 首次：生成 android 工程
+node scripts/make-android-icons.js    # 写入各密度图标
+npm run cap:sync                      # 每次改代码后同步
+npm run apk:debug                     # android/app/build/outputs/apk/debug/
+npm run apk:release                   # 需先配置签名，见 docs/云端打包指南.md
 ```
 
 ## 测试
