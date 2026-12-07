@@ -11,3 +11,6 @@ keystore.properties
 .DS_Store
 Thumbs.db
 *.log
+
+# 构建产物（APK 从 GitHub Actions 下载，不入库）
+dist/
