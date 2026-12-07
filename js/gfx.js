@@ -263,6 +263,19 @@
     ctx.fillStyle = '#aab4c0';
     ctx.fillText('第 ' + s.day + ' 天', 100, 27);
 
+    // 今日事件
+    if (s.ev) {
+      var et = s.ev.icon + ' ' + s.ev.name;
+      ctx.font = 'bold 12px "PingFang SC","Microsoft YaHei",sans-serif';
+      var ew = ctx.measureText(et).width + 12;
+      ctx.textAlign = 'left';
+      ctx.fillStyle = s.ev.easy ? 'rgba(74,222,128,0.22)' : 'rgba(255,209,102,0.22)';
+      rr(ctx, 168, 15, ew, 22, 11);
+      ctx.fill();
+      ctx.fillStyle = s.ev.easy ? '#86efac' : '#ffd166';
+      ctx.fillText(et, 174, 27);
+    }
+
     // 手搓值
     ctx.textAlign = 'right';
     ctx.fillStyle = '#ffd166';
@@ -282,8 +295,9 @@
     ctx.fillStyle = p > 0.9 ? '#ff9f43' : '#5ec8f8';
     rr(ctx, 14, 76, Math.max(8, (C.W - 28) * p), 8, 4);
     ctx.fill();
-    // 17:00 提示线
-    var x17 = 14 + (C.W - 28) * (8 / 9);
+    // 打卡时间提示线（默认 17:00，事件会改）
+    var ph = s.punchHour || 17;
+    var x17 = 14 + (C.W - 28) * ((ph - C.START_HOUR) / (C.END_HOUR - C.START_HOUR));
     ctx.fillStyle = '#ffd166';
     ctx.fillRect(x17, 73, 2, 14);
   }

@@ -5,7 +5,7 @@
   var C = G.CFG;
   var $ = function (id) { return document.getElementById(id); };
 
-  var SCREENS = ['menu', 'breakfast', 'result', 'shop', 'book', 'help', 'tutor', 'pause', 'set', 'ending'];
+  var SCREENS = ['menu', 'breakfast', 'result', 'shop', 'book', 'help', 'tutor', 'pause', 'set', 'ending', 'co', 'cend'];
   var current = 'menu';
   var bannerQueue = [];
   var bannerBusy = false;
@@ -14,6 +14,7 @@
   var lastTaskKey = '';
   var tutorStep = 0;
   var fromScreen = 'menu';  // 工坊/图鉴/说明/设置的返回目标
+  var lastCoWin = false;    // 本次结算是否触发了一人公司结局
 
   function show(name) {
     SCREENS.forEach(function (s) { $('scr-' + s).classList.add('hidden'); });
@@ -42,6 +43,16 @@
     $('m-hc').textContent = s.hc;
     $('btn-start').textContent = day === 1 && s.stats.played === 0 ? '开始上班' : '上班';
 
+    var coBtn = $('btn-co');
+    if (G.Company.unlocked()) {
+      var c = s.co;
+      coBtn.disabled = false;
+      coBtn.textContent = '🧍 一人公司　💵 ' + c.cash + (c.orders.length ? '　📦 ' + c.orders.length + ' 单在身' : '');
+    } else {
+      coBtn.disabled = true;
+      coBtn.textContent = '🔒 一人公司（第 ' + G.COMPANY.unlockDay + ' 天解锁）';
+    }
+
     var wish = G.RESULTS.filter(function (r) { return !s.results[r.id]; });
     var pick = wish.slice(0, 3);
     var html = '';
@@ -55,7 +66,9 @@
   var TUTOR = [
     { icon: '🏃', title: '17:00 之后，去打卡', text: '熬到下午 17:00，跑到最下面中间的「打卡机」，今天的班就算下完了。18:00 还没打卡 = 被迫加班。' },
     { icon: '🧶', title: '坐工位涨班味，摸鱼手搓', text: '坐工位 = 搬砖，KPI 会涨，但班味也涨。班味到 100 直接变「脆皮青年」，今天报废。去茶水间、咖啡角、楼梯间站着不动 = 手搓，降班味还能攒手搓值。' },
-    { icon: '👀', title: '别让老板看见你', text: '老板前面那片黄色是视野。被扫到时你只要不在工位上，就算被抓：班味 +12，还会被留住一两秒。楼梯间老板看不见。' }
+    { icon: '👀', title: '别让老板看见你', text: '老板前面那片黄色是视野。被扫到时你只要不在工位上，就算被抓：班味 +12，还会被留住一两秒。楼梯间老板看不见。第 12 天起 HR 也会来巡逻。' },
+    { icon: '🎵', title: '手搓要掐点', text: '站在摸鱼点时，头顶有根摆针。针走到中间亮区时点左下角的「搓」= 完美，连击越高手搓越快；点歪了连击清零。' },
+    { icon: '🧍', title: '下班后开一人公司', text: '第 3 天起解锁。接订单，每天手搓值的一半自动灌进去，交齐拿营收。营收能开通产品线、升级 AI 流水线、投流。接单要量力——违约会赔钱掉口碑。' }
   ];
 
   function renderTutor() {
@@ -70,6 +83,11 @@
   /* ---------- 早餐 ---------- */
   var BF_ICON = ['🥣', '🧊', '🍙'];
   function renderBreakfast() {
+    var ev = G.Game.peekEvent();
+    $('bf-event').className = 'ev-card' + (ev.easy ? ' easy' : '');
+    $('bf-event').innerHTML = '<em>' + ev.icon + '</em>' +
+      '<div style="flex:1;min-width:0"><b>' + ev.name + '</b><span>' + ev.desc + '</span></div>' +
+      (ev.id !== 'normal' ? '<span class="ev-tag">' + (ev.easy ? '轻松' : '留意') + '</span>' : '');
     var html = '';
     G.BREAKFAST.forEach(function (b, i) {
       html += '<button class="btn bf-item" type="button" data-bf="' + i + '"><em>' + BF_ICON[i] + '</em><span>' + b.text + '</span></button>';
@@ -91,8 +109,10 @@
   function syncHud(force) {
     var s = G.Game.state;
     if (!s) return;
-    $('coffee-n').textContent = s.coffees;
-    $('btn-coffee').style.opacity = s.coffees > 0 ? '1' : '0.5';
+    $('coffee-n').textContent = s.coffeeInf ? '∞' : s.coffees;
+    $('btn-coffee').style.opacity = (s.coffeeInf || s.coffees > 0) ? '1' : '0.5';
+    var canCraft = G.Game.isCraftZone(s.player.zone) && s.player.freeze <= 0 && !s.over;
+    $('btn-craft').classList.toggle('hidden', !canCraft);
 
     var t = s.task;
     var card = $('taskcard');
@@ -173,10 +193,12 @@
     $('res-verdict').textContent = verdict;
 
     var rows = [
+      ['今日状况', r.ev ? r.ev.icon + ' ' + r.ev.name : '-'],
       ['打卡时间', r.kind === 'punch' ? r.clock + '（+' + r.timeScore + '）' : r.kind === 'overtime' ? '没打卡（+0）' : '没撑住（+0）'],
       ['班味', r.smell + '（+' + r.smellScore + '）'],
       ['KPI', r.kpi + '%（+' + r.kpiScore + '）'],
       ['被抓次数', r.caught + ' 次'],
+      ['手搓连击', '最高 ' + r.combo + '（完美 ' + r.perfect + ' 次）'],
       ['今日手搓', '+' + r.hcDay],
       ['结算奖励', '+' + r.reward]
     ];
@@ -194,7 +216,9 @@
       if (d) gh += '<div class="got-item"><em>' + d.icon + '</em><div><b>' + d.name + '</b><br><span>' + d.desc + '</span></div></div>';
     });
     $('res-got').innerHTML = gh ? '<div class="dim small">今日到手大结果</div>' + gh : '';
-    $('res-next').textContent = r.endedNow ? '查看结局' : '明天继续';
+    $('res-co').innerHTML = coReportHtml(r.co);
+    lastCoWin = !!(r.co && r.co.unlocked);
+    $('res-next').textContent = (r.co && r.co.unlocked) || r.endedNow ? '查看结局' : '明天继续';
     show('result');
   }
 
@@ -228,6 +252,7 @@
     var s = G.store.get();
     var n = G.store.resultCount();
     $('book-n').textContent = n;
+    $('book-total').textContent = G.RESULTS.length;
     var html = '';
     G.RESULTS.forEach(function (r) {
       var on = !!s.results[r.id];
@@ -237,6 +262,106 @@
         '<div class="bi-desc">' + (on ? '第 ' + s.results[r.id] + ' 天到手' : r.desc) + '</div></div>';
     });
     $('book-grid').innerHTML = html;
+  }
+
+  /* ---------- 一人公司 ---------- */
+  function coReportHtml(rep) {
+    if (!rep || (!rep.injected && !rep.ai && !rep.settled.length)) return '';
+    var h = '<div class="dim small" style="margin-top:2px">🧍 一人公司</div><div class="co-report">';
+    h += '<div class="cr"><span>手搓灌入订单</span><b>+' + rep.injected + '</b></div>';
+    if (rep.ai) h += '<div class="cr"><span>AI 流水线产出</span><b>+' + rep.ai + '</b></div>';
+    rep.settled.forEach(function (x) {
+      var d = G.Company.craftDef(x.craft);
+      if (x.ok) {
+        h += '<div class="cr good"><span>' + (d ? d.icon + ' ' + d.name : '订单') + ' 交付</span><b>💵 +' + x.pay + '　口碑 +' + x.rep + '</b></div>';
+      } else {
+        h += '<div class="cr bad"><span>' + (d ? d.icon + ' ' + d.name : '订单') + ' 违约（差 ' + x.short + '）</span><b>💵 -' + (-x.pay) + '　口碑 ' + x.rep + '</b></div>';
+      }
+    });
+    h += '</div>';
+    return h;
+  }
+
+  function renderCo() {
+    var s = G.store.get();
+    var c = s.co;
+    var K = G.COMPANY;
+    G.Company.refreshOffers();
+
+    $('co-cash').textContent = c.cash;
+    $('co-rep').textContent = c.rep;
+    $('co-done').textContent = c.done;
+    $('co-fail').textContent = c.failed;
+    $('co-ai').textContent = c.ai;
+    var pr = G.Company.progress();
+    $('co-g1').style.width = (pr.orders * 100) + '%';
+    $('co-g2').style.width = (pr.rep * 100) + '%';
+    $('co-g3').style.width = (pr.cash * 100) + '%';
+
+    // 进行中订单
+    var oh = '';
+    c.orders.forEach(function (o) {
+      var d = G.Company.craftDef(o.craft);
+      var left = o.dueDay - s.day;
+      var pct = Math.min(100, Math.round(o.got / o.need * 100));
+      oh += '<div class="co-order' + (left <= 0 ? ' warn' : '') + '">' +
+        '<div class="co-ic">' + (d ? d.icon : '📦') + '</div>' +
+        '<div class="co-mid"><div class="co-t">' + (d ? d.name : '订单') + ' ×' + o.need + '　💵 ' + o.pay + '</div>' +
+        '<div class="co-s">' + o.got + ' / ' + o.need + '　' + (left <= 0 ? '今天必须交齐' : '还剩 ' + left + ' 天') + '　违约金 ' + o.penalty + '</div>' +
+        '<div class="co-pbar"><i style="width:' + pct + '%"></i></div></div>' +
+        '<button class="btn small" type="button" data-drop="' + o.id + '">弃单</button></div>';
+    });
+    $('co-orders').innerHTML = oh || '<div class="co-empty">手上没单。接一单，明天手搓的值会自动灌进来。</div>';
+
+    // 今日新订单
+    var fh = '';
+    var full = c.orders.length >= K.orderSlots;
+    c.offer.forEach(function (o) {
+      var d = G.Company.craftDef(o.craft);
+      var days = o.dueDay - s.day;
+      fh += '<div class="co-order">' +
+        '<div class="co-ic">' + (d ? d.icon : '📦') + '</div>' +
+        '<div class="co-mid"><div class="co-t">' + (d ? d.name : '订单') + ' ×' + o.need + '　💵 ' + o.pay + '</div>' +
+        '<div class="co-s">' + days + ' 天内交齐　违约金 ' + o.penalty + '</div></div>' +
+        '<button class="btn small primary" type="button" data-accept="' + o.id + '"' + (full ? ' disabled' : '') + '>' +
+        (full ? '已满' : '接单') + '</button></div>';
+    });
+    $('co-offers').innerHTML = fh || '<div class="co-empty">' +
+      (G.Company.lineCount() ? '今天的单被接完了，明天再来。' : '还没有产品线。先在下面开通一条，才有订单可接。') + '</div>';
+
+    // 产品线
+    var lh = '';
+    var price = G.Company.nextLineCost();
+    G.CRAFTS.forEach(function (cr) {
+      var on = !!c.lines[cr.id];
+      lh += '<div class="co-line' + (on ? ' on' : '') + '">' +
+        '<div class="co-ic">' + cr.icon + '</div><div class="co-n">' + cr.name + '</div>' +
+        (on ? '<span class="dim small">已开通</span>'
+            : '<button class="btn small primary" type="button" data-line="' + cr.id + '"' +
+              (c.cash < price ? ' disabled' : '') + '>💵 ' + price + '</button>') + '</div>';
+    });
+    $('co-lines').innerHTML = lh;
+
+    // 运营
+    var ops = '';
+    var aiMax = c.ai >= K.aiCost.length;
+    var aiPrice = aiMax ? 0 : K.aiCost[c.ai];
+    ops += '<div class="co-op"><div class="co-mid"><div class="co-t">🤖 AI 流水线　Lv.' + c.ai + ' / ' + K.aiCost.length + '</div>' +
+      '<div class="co-s">每天自动产出 ' + K.aiDaily[c.ai] + ' 手搓值全进订单；' +
+      (c.ai < K.aiCost.length ? '升到 ' + (c.ai + 1) + ' 级：每天 ' + K.aiDaily[c.ai + 1] + '，但所有报价 -' + Math.round(K.aiPayPenalty[c.ai + 1] * 100) + '%' : '已满级') + '</div></div>' +
+      (aiMax ? '<button class="btn small" type="button" disabled>满级</button>'
+             : '<button class="btn small primary" type="button" data-ai="1"' + (c.cash < aiPrice ? ' disabled' : '') + '>💵 ' + aiPrice + '</button>') + '</div>';
+    ops += '<div class="co-op"><div class="co-mid"><div class="co-t">📣 投流</div>' +
+      '<div class="co-s">口碑 +' + K.adRep + '，订单更大更贵。' + (c.adCd > 0 ? '冷却中，还要 ' + c.adCd + ' 天。' : '') + '</div></div>' +
+      '<button class="btn small primary" type="button" data-ad="1"' + (c.adCd > 0 || c.cash < K.adCost ? ' disabled' : '') + '>💵 ' + K.adCost + '</button></div>';
+    $('co-ops').innerHTML = ops;
+  }
+
+  function renderCoEnding() {
+    $('cend-title').textContent = G.CO_ENDING.title;
+    $('cend-lines').innerHTML = G.CO_ENDING.lines.map(function (l) { return '<p>' + l + '</p>'; }).join('');
+    $('cend-go').textContent = G.CO_ENDING.btn;
+    show('cend');
   }
 
   /* ---------- 结局 ---------- */
@@ -264,6 +389,9 @@
     on('btn-shop', function () { fromScreen = 'menu'; renderShop(); show('shop'); });
     on('btn-book', function () { fromScreen = 'menu'; renderBook(); show('book'); });
     on('btn-help', function () { fromScreen = 'menu'; show('help'); });
+    on('btn-co', function () { fromScreen = 'menu'; renderCo(); show('co'); });
+    on('co-back', function () { renderMenu(); show('menu'); });
+    on('cend-go', function () { renderMenu(); renderCo(); show('co'); });
     on('btn-set', function () { fromScreen = 'menu'; renderSet(); show('set'); });
 
     on('shop-back', function () { renderMenu(); show('menu'); });
@@ -301,16 +429,34 @@
     });
 
     on('btn-coffee', function (e) { e.stopPropagation(); G.Game.drinkCoffee(); syncHud(true); });
+    on('btn-craft', function (e) { e.stopPropagation(); G.Game.craftTap(); syncHud(true); });
     on('btn-pause', function (e) { e.stopPropagation(); show('pause'); });
     on('pause-go', function () { show(null); });
     on('pause-quit', function () { renderMenu(); show('menu'); });
 
     on('res-next', function () {
-      if (current === 'result' && $('res-next').textContent === '查看结局') { renderEnding(); return; }
+      if (current === 'result' && $('res-next').textContent === '查看结局') {
+        if (lastCoWin) { renderCoEnding(); return; }
+        renderEnding(); return;
+      }
       renderMenu(); show('menu');
     });
     on('res-shop', function () { renderMenu(); renderShop(); show('shop'); });
     on('end-go', function () { renderMenu(); show('menu'); });
+
+    // 一人公司操作
+    $('scr-co').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-accept],[data-drop],[data-line],[data-ai],[data-ad]');
+      if (!b) return;
+      var el = b;
+      if (el.hasAttribute('data-accept')) G.Company.accept(el.getAttribute('data-accept'));
+      else if (el.hasAttribute('data-drop')) G.Company.dropOrder(el.getAttribute('data-drop'));
+      else if (el.hasAttribute('data-line')) G.Company.buyLine(el.getAttribute('data-line'));
+      else if (el.hasAttribute('data-ai')) G.Company.buyAi();
+      else if (el.hasAttribute('data-ad')) G.Company.runAd();
+      renderCo();
+      renderMenu();
+    });
 
     // 工坊升级
     $('shop-list').addEventListener('click', function (e) {
@@ -351,6 +497,8 @@
     });
 
     // 游戏回调
+    G.Company.hooks.onResult = function (id) { pushResult(id); };
+    G.Company.hooks.onToast = toast;
     G.Game.hooks.onToast = toast;
     G.Game.hooks.onResult = pushResult;
     G.Game.hooks.onEnd = function (r) { renderResult(r); };

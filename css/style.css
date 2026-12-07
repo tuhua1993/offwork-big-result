@@ -202,3 +202,67 @@ b { font-weight: 700; }
 .end-lines p { margin: 0; }
 
 .set-row { display: flex; align-items: center; justify-content: space-between; font-size: 16px; color: #2f3640; }
+
+/* ---------- 手搓按钮 ---------- */
+.round-btn.craft {
+  left: 16px; right: auto; bottom: 26px; width: 84px; height: 84px; font-size: 30px; font-weight: 900;
+  color: #3b2f0b; background: #ffd166; box-shadow: 0 5px 0 #d9a521;
+}
+.round-btn.craft:active { transform: translateY(3px); box-shadow: 0 2px 0 #d9a521; }
+
+/* ---------- 今日事件 ---------- */
+.ev-card {
+  display: flex; align-items: center; gap: 12px; border-radius: 16px; padding: 12px 14px;
+  background: #fff7e0; box-shadow: inset 0 0 0 2px #ffd166;
+}
+.ev-card.easy { background: #ecfdf5; box-shadow: inset 0 0 0 2px #6ee7b7; }
+.ev-card em { font-style: normal; font-size: 34px; flex: 0 0 auto; }
+.ev-card b { display: block; font-size: 17px; color: #2f3640; }
+.ev-card span { display: block; font-size: 13px; color: #6b7280; margin-top: 2px; }
+.ev-card .ev-tag { flex: 0 0 auto; font-size: 11px; font-weight: 900; padding: 3px 8px; border-radius: 999px; background: #ffd166; color: #3b2f0b; }
+.ev-card.easy .ev-tag { background: #6ee7b7; color: #064e3b; }
+
+/* ---------- 一人公司 ---------- */
+.co-btn { background: #2f3640; color: #ffd166; box-shadow: 0 5px 0 #1c2026; }
+.co-btn:active { box-shadow: 0 2px 0 #1c2026; }
+.co-btn[disabled] { opacity: 0.55; }
+.co-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.co-stat { background: #f5f7fa; border-radius: 12px; padding: 8px 4px; text-align: center; }
+.co-stat span { display: block; font-size: 11px; color: #7a8594; }
+.co-stat b { font-size: 17px; color: #2f3640; }
+.co-goal { background: #f5f7fa; border-radius: 14px; padding: 10px 12px; }
+.co-bars { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
+.co-bar { position: relative; height: 18px; background: #e6e9ee; border-radius: 9px; overflow: hidden; }
+.co-bar i { display: block; height: 100%; background: linear-gradient(90deg, #ffd166, #f59e0b); border-radius: 9px; }
+.co-bar span { position: absolute; inset: 0; text-align: center; font-size: 11px; line-height: 18px; color: #4b5563; font-weight: 700; }
+.co-list { display: flex; flex-direction: column; gap: 8px; }
+.co-empty { background: #f5f7fa; border-radius: 12px; padding: 12px; font-size: 13px; color: #7a8594; text-align: center; }
+.co-order {
+  display: flex; align-items: center; gap: 10px; background: #f5f7fa; border-radius: 14px; padding: 10px 12px;
+}
+.co-order.warn { background: #fff1f2; box-shadow: inset 0 0 0 2px #fda4af; }
+.co-order .co-ic { font-size: 26px; width: 36px; text-align: center; flex: 0 0 auto; }
+.co-order .co-mid { flex: 1; min-width: 0; }
+.co-order .co-t { font-size: 15px; font-weight: 700; color: #2f3640; }
+.co-order .co-s { font-size: 12px; color: #6b7280; margin-top: 2px; }
+.co-pbar { height: 6px; background: #e6e9ee; border-radius: 3px; margin-top: 5px; overflow: hidden; }
+.co-pbar i { display: block; height: 100%; background: #4ade80; border-radius: 3px; }
+.co-lines { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.co-line {
+  display: flex; align-items: center; gap: 8px; background: #f5f7fa; border-radius: 12px; padding: 8px 10px;
+}
+.co-line.on { background: #fff7e0; box-shadow: inset 0 0 0 2px #ffd166; }
+.co-line .co-ic { font-size: 22px; flex: 0 0 auto; }
+.co-line .co-n { flex: 1; min-width: 0; font-size: 13px; font-weight: 700; color: #2f3640; }
+.co-ops { display: flex; flex-direction: column; gap: 8px; }
+.co-op {
+  display: flex; align-items: center; gap: 10px; background: #f5f7fa; border-radius: 14px; padding: 10px 12px;
+}
+.co-op .co-mid { flex: 1; min-width: 0; }
+.co-op .co-t { font-size: 15px; font-weight: 700; color: #2f3640; }
+.co-op .co-s { font-size: 12px; color: #6b7280; margin-top: 2px; }
+.co-report { background: #f5f7fa; border-radius: 14px; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; }
+.co-report .cr { display: flex; justify-content: space-between; font-size: 13px; color: #4b5563; }
+.co-report .cr b { color: #2f3640; }
+.co-report .cr.good b { color: #059669; }
+.co-report .cr.bad b { color: #dc2626; }

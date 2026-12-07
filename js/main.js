@@ -86,7 +86,13 @@
 
   /* ---------- 键盘 ---------- */
   var keys = {};
-  window.addEventListener('keydown', function (e) { keys[e.key.toLowerCase()] = true; });
+  window.addEventListener('keydown', function (e) {
+    keys[e.key.toLowerCase()] = true;
+    if ((e.key === ' ' || e.code === 'Space') && G.UI.current === '') {
+      G.Game.craftTap();
+      e.preventDefault();
+    }
+  });
   window.addEventListener('keyup', function (e) { keys[e.key.toLowerCase()] = false; });
 
   function keyboardInput() {

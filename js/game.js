@@ -50,43 +50,91 @@
     }
   }
 
+  /* 预抽今天的 event：早餐页要先显示，start() 再取用，保证同一天不换事件 */
+  var peeked = null;
+  function peekEvent() {
+    var save = G.store.get();
+    if (peeked && peeked.day === save.day) return peeked.ev;
+    var ev = G.eventDef(G.pickEvent(save.day, save.stats.lastEvent, save.stats.hardStreak));
+    peeked = { day: save.day, ev: ev };
+    return ev;
+  }
+
   /* ---------- 开局 ---------- */
+  function makePat(kind, path, x, y, speed, vLen, vHalf, look) {
+    return {
+      kind: kind, path: path,
+      x: x, y: y, r: kind === 'boss' ? 17 : 15,
+      dir: { x: 1, y: 0 }, idx: 1, pause: 0, moving: false,
+      speed: speed, vLen: vLen, vHalf: vHalf, look: look
+    };
+  }
+
   function start(opts) {
     opts = opts || {};
     var save = G.store.get();
+    var st = save.stats;
     var day = save.day;
     var d = G.diff(day);
     var lv = G.store.lv;
 
+    // 每日事件（早餐页已预抽过，同一天保持一致）
+    var ev = peekEvent();
+    var evId = ev.id;
+    var mod = ev.mod || {};
+    if (mod.bossMul) d.bossSpeed *= mod.bossMul;
+    if (mod.visionMul) d.visionLen *= mod.visionMul;
+    if (mod.lookAround) d.lookAround = mod.lookAround;
+    if (mod.endHour) d.endHour = mod.endHour;
+    st.lastEvent = evId;
+    st.hardStreak = ev.easy ? 0 : (st.hardStreak || 0) + 1;
+    st.eventsSeen[evId] = 1;
+
     var base = save.smellCarry > 0 ? save.smellCarry : T.startSmell;
     base = Math.max(0, base - 4 * lv('coaster'));
+
+    // 巡逻者：老板 + HR
+    var pats = [];
+    if (!mod.bossOff) {
+      pats.push(makePat('boss', G.BOSS_PATH, G.gfx.centerX(2), G.gfx.centerY(3),
+        d.bossSpeed, d.visionLen, d.visionHalfW, d.lookAround));
+      if (mod.hr || day >= d.hrFrom) {
+        pats.push(makePat('hr', G.HR_PATH, G.gfx.centerX(6), G.gfx.centerY(10),
+          d.bossSpeed * 0.7, 2.0, 0.62, d.lookAround * 0.6));
+      }
+    }
 
     S = {
       day: day,
       d: d,
+      ev: ev,
+      mod: mod,
+      punchHour: mod.punchHour || 17,
+      endHour: mod.endHour || C.END_HOUR,
       t: 0,
       smell: base,
       kpi: 0,
       hc: 0,
       clockText: '09:00',
       player: { x: G.gfx.centerX(4), y: G.gfx.centerY(6) + 12, r: 15, dir: { x: 0, y: 1 }, freeze: 0, zone: 'desk' },
-      boss: {
-        x: G.gfx.centerX(2), y: G.gfx.centerY(3), r: 17,
-        dir: { x: 1, y: 0 }, idx: 1, pause: 0, moving: false
-      },
+      boss: pats[0] || null,
+      pats: pats,
       caught: 0,
+      caughtByHr: 0,
       caughtCd: 0,
       task: null,
       taskTimer: 3.2,
       tasksLeft: d.taskCount,
       lastTask: '',
-      coffees: T.coffeeCount,
+      coffees: mod.coffeeInf ? 99 : T.coffeeCount,
+      coffeeInf: !!mod.coffeeInf,
       coffeeCd: 0,
       takeouts: 0,
       expresses: 0,
       teaTime: 0,
       hintCd: 0,
       over: false,
+      craft: { combo: 0, best: 0, perfect: 0, phase: 0, cd: 0, idle: 0, last: '' },
       fxs: [],
       flash: 0,
       flashColor: '255,70,70',
@@ -120,28 +168,27 @@
     if (!blocked(p.x - r, ny - r) && !blocked(p.x + r, ny - r) && !blocked(p.x - r, ny + r) && !blocked(p.x + r, ny + r)) p.y = ny;
   }
 
-  /* ---------- 老板 ---------- */
-  function updateBoss(dt) {
-    var b = S.boss, d = S.d;
+  /* ---------- 巡逻者（老板 / HR） ---------- */
+  function updatePat(b, dt) {
     b.moving = false;
     if (b.pause > 0) {
       b.pause -= dt;
       return;
     }
-    var tgt = G.BOSS_PATH[b.idx];
+    var tgt = b.path[b.idx];
     var tx = G.gfx.centerX(tgt[1]), ty = G.gfx.centerY(tgt[0]);
     var dx = tx - b.x, dy = ty - b.y;
     var dist = Math.sqrt(dx * dx + dy * dy);
-    var step = d.bossSpeed * dt;
+    var step = b.speed * dt;
     if (dist <= step) {
       // 到达路径点
-      var prev = G.BOSS_PATH[(b.idx - 1 + G.BOSS_PATH.length) % G.BOSS_PATH.length];
+      var prev = b.path[(b.idx - 1 + b.path.length) % b.path.length];
       var pdx = tx - G.gfx.centerX(prev[1]), pdy = ty - G.gfx.centerY(prev[0]);
       var pl = Math.sqrt(pdx * pdx + pdy * pdy) || 1;
       b.x = tx; b.y = ty;
-      b.idx = (b.idx + 1) % G.BOSS_PATH.length;
+      b.idx = (b.idx + 1) % b.path.length;
       // 拐点有概率回头张望
-      if (Math.random() < d.lookAround) {
+      if (Math.random() < b.look) {
         b.pause = 1.4;
         b.dir = { x: -pdx / pl, y: -pdy / pl };
       }
@@ -159,19 +206,18 @@
   }
 
   /* 视野实际长度：沿中心线步进，遇到墙/老板办公室即截断（墙能挡视线） */
-  function visionLenOf() {
-    var b = S.boss;
-    var L = S.d.visionLen * C.CELL * (1 - 0.12 * G.store.lv('scarf'));
+  function visionLenOf(b) {
+    var L = b.vLen * C.CELL * (1 - 0.12 * G.store.lv('scarf'));
     for (var d = 10; d <= L; d += 10) {
       if (blocked(b.x + b.dir.x * d, b.y + b.dir.y * d)) return Math.max(20, d - 10);
     }
     return L;
   }
 
-  function inVision() {
-    var b = S.boss, p = S.player;
-    var L = visionLenOf();
-    var hw = S.d.visionHalfW * C.CELL;
+  function inVision(b) {
+    var p = S.player;
+    var L = visionLenOf(b);
+    var hw = b.vHalf * C.CELL;
     var dx = p.x - b.x, dy = p.y - b.y;
     var front = dx * b.dir.x + dy * b.dir.y;
     var side = Math.abs(-dx * b.dir.y + dy * b.dir.x);
@@ -182,41 +228,66 @@
     if (S.caughtCd > 0) { S.caughtCd -= dt; return; }
     var z = S.player.zone;
     if (z === 'desk' || z === 'meeting' || z === 'stairs') return; // 坐着/开会/楼梯间安全
-    if (!inVision()) return;
-    S.caught++;
-    S.caughtCd = T.caughtCooldown;
-    S.player.freeze = T.caughtFreeze * (1 - 0.2 * G.store.lv('clay'));
-    S.boss.pause = 0.9;
-    addSmell(T.caughtSmell);
-    S.flash = 0.35;
-    S.flashColor = '255,70,70';
-    G.audio.caught();
-    fx(S.player.x, S.player.y - 34, '被抓！班味 +' + T.caughtSmell, '#ff6b6b');
+    for (var i = 0; i < S.pats.length; i++) {
+      var b = S.pats[i];
+      if (!inVision(b)) continue;
+      S.caught++;
+      if (b.kind === 'hr') { S.caughtByHr++; instant('hrcatch'); }
+      S.caughtCd = T.caughtCooldown;
+      S.player.freeze = T.caughtFreeze * (1 - 0.2 * G.store.lv('clay'));
+      b.pause = 0.9;
+      addSmell(T.caughtSmell);
+      S.flash = 0.35;
+      S.flashColor = '255,70,70';
+      G.audio.caught();
+      fx(S.player.x, S.player.y - 34, (b.kind === 'hr' ? 'HR 逮到！' : '被抓！') + '班味 +' + T.caughtSmell, '#ff6b6b');
+      return;
+    }
   }
+
+  function isCraftZone(z) { return z === 'tea' || z === 'coffee' || z === 'stairs'; }
+  function punchHour() { return S.mod.punchHour || 17; }
+  function endHour() { return S.d.endHour || C.END_HOUR; }
 
   /* ---------- 状态推进 ---------- */
   function updateState(dt) {
     var p = S.player;
     p.zone = zoneAt(p.x, p.y);
     var z = p.zone;
+    var mod = S.mod;
+    var smellMul = mod.smellMul || 1;
+    var kpiMul = mod.kpiMul || 1;
+    var hcMul = mod.hcMul || 1;
 
     if (z === 'desk') {
-      addSmell(T.smellWork * dt);
-      S.kpi = Math.min(100, S.kpi + T.kpiWork * (1 + 0.15 * G.store.lv('keycap')) * dt);
-    } else if (z === 'tea' || z === 'coffee' || z === 'stairs') {
-      var rate = z === 'tea' ? T.smellTea : z === 'coffee' ? T.smellCoffee : T.smellStairs;
+      addSmell(T.smellWork * smellMul * dt);
+      S.kpi = Math.min(100, S.kpi + T.kpiWork * kpiMul * (1 + 0.15 * G.store.lv('keycap')) * dt);
+    } else if (isCraftZone(z)) {
+      var rate = z === 'tea' ? T.smellTea * (mod.teaMul || 1) : z === 'coffee' ? T.smellCoffee : T.smellStairs;
       var hcRate = z === 'tea' ? T.hcTea : z === 'coffee' ? T.hcCoffee : T.hcStairs;
       if (z === 'tea') hcRate *= 1 + 0.3 * G.store.lv('cup');
-      addSmell(rate * dt);
+      addSmell(rate * smellMul * dt);
       var before = Math.floor(S.hc);
-      S.hc += hcRate * dt;
+      S.hc += hcRate * hcMul * dt;
       if (Math.floor(S.hc) > before && Math.floor(S.hc) % 5 === 0) G.audio.craft();
       if (z === 'tea') {
         S.teaTime += dt;
         if (S.teaTime >= 20) instant('toilet');
       }
     } else {
-      addSmell(T.smellIdle * dt);
+      addSmell(T.smellIdle * smellMul * dt);
+    }
+
+    // 手搓摆针：只有站在摸鱼点才摆
+    var c = S.craft;
+    if (isCraftZone(z) && p.freeze <= 0) {
+      c.phase = 0.5 - 0.5 * Math.cos((S.t * 2 * Math.PI) / T.swingPeriod);
+      if (c.cd > 0) c.cd -= dt;
+      c.idle += dt;
+      if (c.idle > T.comboDecay && c.combo > 0) c.combo = 0;
+    } else {
+      c.phase = 0;
+      c.combo = 0;
     }
 
     if (S.coffeeCd > 0) S.coffeeCd -= dt;
@@ -224,14 +295,56 @@
 
     // 打卡
     if (z === 'door') {
-      if (hour() >= 17) { finish('punch'); return; }
-      if (S.hintCd <= 0) { fx(p.x, p.y - 34, '17:00 才能打卡', '#ffd166'); S.hintCd = 2.2; }
+      if (hour() >= punchHour()) { finish('punch'); return; }
+      if (S.hintCd <= 0) { fx(p.x, p.y - 34, punchHour() + ':00 才能打卡', '#ffd166'); S.hintCd = 2.2; }
     }
 
     if (S.smell >= T.smellMax) { finish('crisp'); return; }
-    if (hour() >= C.END_HOUR) { finish('overtime'); return; }
+    if (hour() >= endHour()) { finish('overtime'); return; }
 
     if (S.hc >= 150) instant('handcraft');
+  }
+
+  /* ---------- 手搓连击：点「搓」的时机判定 ---------- */
+  function craftTap() {
+    if (!S || S.over) return false;
+    var z = S.player.zone;
+    if (!isCraftZone(z) || S.player.freeze > 0) return false;
+    var c = S.craft;
+    if (c.cd > 0) return false;
+    c.cd = T.tapCd;
+    c.idle = 0;
+
+    var ph = c.phase;
+    var mult = 1 + Math.min(c.combo, T.comboMax) * 0.08;
+    var hcMul = S.mod.hcMul || 1;
+    var gain, label, color;
+    if (ph >= T.perfectLo && ph <= T.perfectHi) {
+      c.combo++;
+      c.perfect++;
+      if (c.combo > c.best) c.best = c.combo;
+      gain = T.perfectHc * mult * hcMul;
+      addSmell(T.perfectSmell);
+      label = '完美 ×' + c.combo;
+      color = '#ffd166';
+      G.audio.ok();
+      if (c.combo >= 10) instant('combo10');
+      if (c.combo >= 30) instant('combo30');
+    } else if (ph >= T.goodLo && ph <= T.goodHi) {
+      gain = T.goodHc * mult * hcMul;
+      label = '还行';
+      color = '#a7f3d0';
+      G.audio.craft();
+    } else {
+      c.combo = 0;
+      label = '手滑了';
+      color = '#ff8a5c';
+      G.audio.warn();
+    }
+    S.hc += gain;
+    c.last = label;
+    fx(S.player.x, S.player.y - 78, label + ' +' + Math.round(gain), color);
+    return true;
   }
 
   /* ---------- 任务 ---------- */
@@ -241,13 +354,17 @@
   ];
 
   function pickTask() {
+    var bias = S.mod.bias || {};
     var total = 0;
-    WEIGHTS.forEach(function (w) { if (w[0] !== S.lastTask) total += w[1]; });
+    var ws = WEIGHTS.map(function (w) {
+      var v = w[0] === S.lastTask ? 0 : w[1] * (bias[w[0]] || 1);
+      total += v;
+      return v;
+    });
     var r = Math.random() * total;
     for (var i = 0; i < WEIGHTS.length; i++) {
-      if (WEIGHTS[i][0] === S.lastTask) continue;
-      r -= WEIGHTS[i][1];
-      if (r <= 0) return WEIGHTS[i][0];
+      r -= ws[i];
+      if (ws[i] > 0 && r <= 0) return WEIGHTS[i][0];
     }
     return 'work';
   }
@@ -340,13 +457,14 @@
     S.task = null;
   }
   function drinkCoffee() {
-    if (S.over || S.coffees <= 0 || S.coffeeCd > 0) return false;
-    S.coffees--;
+    if (S.over || S.coffeeCd > 0) return false;
+    if (!S.coffeeInf && S.coffees <= 0) return false;
+    if (!S.coffeeInf) S.coffees--;
     S.coffeeCd = 0.8;
     addSmell(T.coffeeSmell);
     G.audio.ok();
     fx(S.player.x, S.player.y - 34, '咖啡续命，班味 ' + T.coffeeSmell, '#c084fc');
-    if (S.coffees === 0) instant('coffee');
+    if (!S.coffeeInf && S.coffees === 0) instant('coffee');
     return true;
   }
 
@@ -361,8 +479,9 @@
     var save = G.store.get();
     var st = save.stats;
     var h = hour();
+    var ph = punchHour();
     var score = 0;
-    var timeScore = kind === 'punch' ? (h < 17.5 ? 40 : 32) : kind === 'overtime' ? 5 : 0;
+    var timeScore = kind === 'punch' ? (h < ph + 0.5 ? 40 : 32) : kind === 'overtime' ? 5 : 0;
     var smellScore = kind === 'crisp' ? 0 : S.smell < 20 ? 30 : S.smell < 40 ? 22 : S.smell < 60 ? 14 : S.smell < 80 ? 6 : 0;
     var kpiScore = S.kpi >= 100 ? 30 : S.kpi >= 70 ? 20 : S.kpi >= 40 ? 10 : 3;
     score = timeScore + smellScore + kpiScore;
@@ -377,7 +496,7 @@
     function chk(id) { if (G.store.unlock(id)) got.push(id); }
     if (kind === 'punch') {
       chk('ontime');
-      if (h < 17.5) chk('early');
+      if (h < ph + 0.5) chk('early');
       if (S.smell < 20) chk('smooth');
       if (S.smell <= 0.5) chk('fresh');
       st.ontimeStreak++;
@@ -388,12 +507,28 @@
     }
     if (S.kpi >= 100) chk('salary');
     if (S.caught === 0) chk('ghost');
-    if (g === 'S') chk('boom');
+    if (g === 'S') {
+      chk('boom');
+      if (S.ev.id === 'boss_out') chk('bosseasy');
+    }
     if (hcDay >= 150) chk('handcraft');
     if (kind === 'crisp') chk('crisp');
     if (S.day >= 5) chk('friday');
     if (S.day >= C.DAYS && kind !== 'crisp') { chk('oneperson'); save.ended = true; }
     if (G.store.resultCount() >= 12) chk('collector');
+
+    // 事件 / 连击相关
+    var seen = Object.keys(st.eventsSeen).length;
+    if (seen >= 5) chk('event5');
+    if (seen >= 12) chk('event12');
+    st.perfect = (st.perfect || 0) + S.craft.perfect;
+    st.comboBest = Math.max(st.comboBest || 0, S.craft.best);
+    if (st.perfect >= 20) chk('perfect20');
+    if (S.craft.best >= 10) chk('combo10');
+    if (S.craft.best >= 30) chk('combo30');
+
+    // 一人公司：灌订单 + 到期结算
+    var crep = G.Company.deliver(hcDay);
 
     // 写入存档
     st.played++;
@@ -401,14 +536,14 @@
     if (!st.bestGrade || 'SABCD'.indexOf(g) < 'SABCD'.indexOf(st.bestGrade)) st.bestGrade = g;
     save.lastSmell = Math.round(S.smell);
     save.smellCarry = kind === 'crisp' ? 50 : Math.round(S.smell * 0.6);
-    var total = hcDay + reward;
+    var total = crep.wallet + reward;
     G.store.addHc(total);
     var endedNow = false;
     if (save.ended && S.day >= C.DAYS && !save._endShown) { endedNow = true; save._endShown = true; }
     save.day = S.day + 1;
     G.store.save();
 
-    if (got.length) G.audio.result();
+    if (got.length || crep.settled.length) G.audio.result();
     if (kind === 'crisp' || kind === 'overtime') G.audio.fail();
 
     if (hooks.onEnd) {
@@ -416,7 +551,8 @@
         kind: kind, day: S.day, clock: clockText(), smell: Math.round(S.smell),
         kpi: Math.round(S.kpi), hcDay: hcDay, reward: reward, total: total,
         grade: g, score: score, timeScore: timeScore, smellScore: smellScore, kpiScore: kpiScore,
-        got: got, caught: S.caught, endedNow: endedNow
+        got: got, caught: S.caught, endedNow: endedNow,
+        ev: S.ev, combo: S.craft.best, perfect: S.craft.perfect, co: crep
       });
     }
   }
@@ -428,7 +564,7 @@
     S.t += dt;
     S.clockText = clockText();
     movePlayer(dt);
-    updateBoss(dt);
+    for (var i = 0; i < S.pats.length; i++) updatePat(S.pats[i], dt);
     checkCaught(dt);
     updateState(dt);
     if (!S.over) updateTask(dt);
@@ -481,41 +617,50 @@
       ctx.stroke();
     }
 
-    // 17:00 后打卡机闪烁
-    if (hour() >= 17) {
+    // 打卡时间后打卡机闪烁
+    if (hour() >= punchHour()) {
       var a = 0.3 + 0.25 * Math.sin(S.t * 9);
       ctx.fillStyle = 'rgba(255, 209, 102,' + a + ')';
       ctx.fillRect(g.cellX(4), g.cellY(11), C.CELL, C.CELL);
       ctx.fillRect(g.cellX(4), g.cellY(10), C.CELL, C.CELL);
     }
 
-    // 老板视野（裁剪到地板，墙和老板办公室不显示）
-    var b = S.boss, p = S.player;
-    var L = visionLenOf();
-    var hw = S.d.visionHalfW * C.CELL;
+    // 巡逻者视野（裁剪到地板，墙和老板办公室不显示）
+    var p = S.player;
     if (!floorRects) buildFloorRects();
-    ctx.save();
-    ctx.beginPath();
-    floorRects.forEach(function (f) { ctx.rect(f[0], f[1], f[2], f[3]); });
-    ctx.clip();
-    ctx.translate(b.x, b.y);
-    ctx.rotate(Math.atan2(b.dir.y, b.dir.x));
-    ctx.fillStyle = COL.vision;
-    g.rr(ctx, -10, -hw, L + 10, hw * 2, 12);
-    ctx.fill();
-    ctx.strokeStyle = COL.visionEdge;
-    ctx.lineWidth = 2;
-    ctx.stroke();
-    ctx.restore();
+    S.pats.forEach(function (b) {
+      var L = visionLenOf(b);
+      var hw = b.vHalf * C.CELL;
+      ctx.save();
+      ctx.beginPath();
+      floorRects.forEach(function (f) { ctx.rect(f[0], f[1], f[2], f[3]); });
+      ctx.clip();
+      ctx.translate(b.x, b.y);
+      ctx.rotate(Math.atan2(b.dir.y, b.dir.x));
+      ctx.fillStyle = b.kind === 'hr' ? 'rgba(255, 120, 90, 0.24)' : COL.vision;
+      g.rr(ctx, -10, -hw, L + 10, hw * 2, 12);
+      ctx.fill();
+      ctx.strokeStyle = b.kind === 'hr' ? 'rgba(255, 90, 60, 0.75)' : COL.visionEdge;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.restore();
+    });
 
     // 同事
     S.mates.forEach(function (m) {
       g.person(ctx, g.centerX(m[1]), g.centerY(m[0]) + 14, 13, COL.mate, '#7f8b98', { hair: '#4a4a4a' });
     });
 
-    // 老板
-    g.person(ctx, b.x, b.y, b.r, COL.boss, COL.bossDark, { glasses: true, dir: b.dir, hair: '#3a2a22' });
-    g.tag(ctx, b.pause > 0 ? '张望中' : '老板', b.x, b.y - 34, '#7c4a3a', '#ffffff');
+    // 巡逻者
+    S.pats.forEach(function (b) {
+      if (b.kind === 'hr') {
+        g.person(ctx, b.x, b.y, b.r, '#4a6fa5', '#2f4f7f', { dir: b.dir, hair: '#5a3a2a' });
+        g.tag(ctx, b.pause > 0 ? '张望中' : 'HR', b.x, b.y - 32, '#2f4f7f', '#ffffff');
+      } else {
+        g.person(ctx, b.x, b.y, b.r, COL.boss, COL.bossDark, { glasses: true, dir: b.dir, hair: '#3a2a22' });
+        g.tag(ctx, b.pause > 0 ? '张望中' : '老板', b.x, b.y - 34, '#7c4a3a', '#ffffff');
+      }
+    });
 
     // 玩家
     g.person(ctx, p.x, p.y, p.r, COL.player, COL.playerDark, { dir: p.dir });
@@ -564,6 +709,36 @@
     });
     ctx.globalAlpha = 1;
 
+    // 手搓摆针：站在摸鱼点时显示，针落在中间亮区时点「搓」= 完美
+    if (isCraftZone(p.zone) && p.freeze <= 0 && !S.over) {
+      var bw = 76, bh = 11;
+      var bx = Math.max(4, Math.min(C.W - bw - 4, p.x - bw / 2));
+      var by = p.y - 58;
+      ctx.fillStyle = 'rgba(30,34,42,0.85)';
+      g.rr(ctx, bx - 2, by - 2, bw + 4, bh + 4, 6);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.22)';
+      g.rr(ctx, bx, by, bw, bh, 4);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(167,243,208,0.55)';
+      ctx.fillRect(bx + bw * T.goodLo, by, bw * (T.goodHi - T.goodLo), bh);
+      ctx.fillStyle = '#ffd166';
+      ctx.fillRect(bx + bw * T.perfectLo, by, bw * (T.perfectHi - T.perfectLo), bh);
+      var nx = bx + bw * S.craft.phase;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(nx - 1.5, by - 3, 3, bh + 6);
+      if (S.craft.combo > 0) {
+        ctx.font = 'bold 12px "PingFang SC","Microsoft YaHei",sans-serif';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = 'rgba(30,30,40,0.8)';
+        ctx.strokeText('连击 ' + S.craft.combo, bx + bw + 6, by + bh / 2);
+        ctx.fillStyle = '#ffd166';
+        ctx.fillText('连击 ' + S.craft.combo, bx + bw + 6, by + bh / 2);
+      }
+    }
+
     g.hud(ctx, S);
     drawFooter(ctx);
 
@@ -581,11 +756,11 @@
     ctx.fillStyle = '#454f5c';
     ctx.fillRect(0, y, C.W, 3);
 
-    var msg = '目标：17:00 后去打卡机下班';
+    var msg = '目标：' + punchHour() + ':00 后去打卡机下班';
     var color = '#ffffff';
     var sub = '坐工位涨班味 · 摸鱼手搓降班味';
     if (S.smell >= 80) { msg = '班味快爆了！快去摸鱼'; color = '#ff8a8a'; }
-    else if (hour() >= 17) { msg = '打卡机已开放，快跑！'; color = '#ffd166'; }
+    else if (hour() >= punchHour()) { msg = '打卡机已开放，快跑！'; color = '#ffd166'; }
 
     var z = S.player.zone;
     if (z === 'desk') sub = '搬砖中：KPI ↑  班味 ↑';
@@ -593,8 +768,9 @@
     else if (z === 'coffee') sub = '咖啡角手搓：班味 ↓↓↓  手搓值 ↑↑↑';
     else if (z === 'stairs') sub = '楼梯间：老板看不见，但手搓慢';
     else if (z === 'meeting') sub = '会议室：开会中，老板不会抓你';
-    else if (z === 'door') sub = hour() >= 17 ? '打卡中…' : '还没到 17:00';
+    else if (z === 'door') sub = hour() >= punchHour() ? '打卡中…' : '还没到 ' + punchHour() + ':00';
     else if (S.player.freeze > 0) sub = '被老板留住了…';
+    if (isCraftZone(z) && S.player.freeze <= 0) sub = '看头顶摆针：针到亮区点「搓」= 完美连击';
 
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -616,6 +792,9 @@
     taskReply: taskReply,
     taskChoice: taskChoice,
     drinkCoffee: drinkCoffee,
+    craftTap: craftTap,
+    peekEvent: peekEvent,
+    isCraftZone: isCraftZone,
     get state() { return S; },
     zoneAt: zoneAt,
     hour: hour

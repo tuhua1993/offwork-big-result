@@ -18,6 +18,7 @@
       <div class="tc-bar"><i id="tc-fill"></i></div>
       <div class="tc-actions" id="tc-actions"></div>
     </div>
+    <button id="btn-craft" class="round-btn craft hidden" type="button">搓</button>
     <button id="btn-coffee" class="round-btn" type="button">☕<span id="coffee-n">3</span></button>
     <button id="btn-pause" class="round-btn small" type="button">Ⅱ</button>
     <div id="toast"></div>
@@ -54,6 +55,7 @@
     </div>
     <div class="menu-btns">
       <button class="btn primary big" id="btn-start" type="button">上班</button>
+      <button class="btn co-btn" id="btn-co" type="button">🧍 一人公司</button>
       <div class="row2">
         <button class="btn" id="btn-shop" type="button">🧶 手搓工坊</button>
         <button class="btn" id="btn-book" type="button">🗂️ 大结果图鉴</button>
@@ -69,6 +71,7 @@
   <!-- 早餐 -->
   <section id="scr-breakfast" class="screen hidden">
     <div class="panel">
+      <div id="bf-event" class="ev-card"></div>
       <h2>今天早餐吃什么？</h2>
       <p class="dim">选对了，一整天不烧心。</p>
       <div id="bf-list" class="stack"></div>
@@ -84,6 +87,7 @@
       <div class="res-verdict" id="res-verdict"></div>
       <div class="stat-list" id="res-stats"></div>
       <div id="res-got" class="got-list"></div>
+      <div id="res-co"></div>
     </div>
     <div class="fixed-row">
       <button class="btn primary" id="res-next" type="button">明天继续</button>
@@ -109,7 +113,7 @@
     <div class="panel wide">
       <div class="row-between">
         <h2>大结果图鉴</h2>
-        <div class="hc-pill"><b id="book-n">0</b> / 25</div>
+        <div class="hc-pill"><b id="book-n">0</b> / <span id="book-total">38</span></div>
       </div>
       <div id="book-grid" class="book-grid"></div>
     </div>
@@ -124,14 +128,18 @@
         <li><b>目标</b>：熬到 17:00 之后，跑到最下面中间的<b>打卡机</b>下班。18:00 没打卡 = 被迫加班。</li>
         <li><b>班味</b>：坐工位会涨班味，涨满 100 变成「脆皮青年」，今天直接报废。班味越低，结算分越高。</li>
         <li><b>手搓</b>：去<b>茶水间 / 咖啡角 / 楼梯间</b>站着不动就是手搓，能降班味、攒手搓值。</li>
+        <li><b>手搓连击</b>：站在摸鱼点时头顶有根<b>摆针</b>。针走到中间亮区时点左下角「搓」= <b>完美</b>，连击越高倍率越高（最高 +100%）；点歪了连击清零。</li>
+        <li><b>每日事件</b>：每天抽一个「今日状况」，直接改当天规则——老板出差、冲刺日、周五 15:00 就能跑、空调坏了……30 天不重样。</li>
+        <li><b>HR</b>：第 12 天起 HR 常驻巡逻，专盯摸鱼点（红色视野）。楼梯间它也看不见。</li>
+        <li><b>一人公司</b>：第 3 天解锁。下班后接订单，每天手搓值的一半自动灌进订单，交齐拿营收；违约赔钱掉口碑。营收用来开通产品线、升级 AI 流水线（自动交货但压低报价）、投流涨口碑。目标是「小而美」。</li>
         <li><b>老板</b>：老板前面那片黄色是视野。被扫到且你不在工位上 → 被抓，班味 +12 并被留住。</li>
         <li><b>楼梯间</b>：老板看不到，最安全，但手搓效率低。茶水间效率高，但老板会路过。</li>
         <li><b>任务</b>：屏幕上方弹出任务卡，按提示跑到<b>发光区域</b>，或者点卡片上的按钮。</li>
         <li><b>手搓工坊</b>：下班后用手搓值升级 8 件手作，件件加属性。</li>
-        <li><b>大结果</b>：25 个大结果等你收集。撑过 30 天，解锁「一人公司」。</li>
+        <li><b>大结果</b>：38 个大结果等你收集。撑过 30 天，解锁「一人公司」结局。</li>
       </ul>
       <h3>操作</h3>
-      <p class="dim small">手机：按住屏幕任意位置拖动 = 移动。<br>电脑：WASD 或方向键移动，鼠标点击按钮。</p>
+      <p class="dim small">手机：按住屏幕任意位置拖动 = 移动，左下角「搓」= 手搓连击。<br>电脑：WASD 或方向键移动，空格 = 搓，鼠标点击按钮。</p>
     </div>
     <button class="btn primary fixed-btn" id="help-back" type="button">知道了</button>
   </section>
@@ -172,6 +180,49 @@
     </div>
   </section>
 
+  <!-- 一人公司 -->
+  <section id="scr-co" class="screen hidden">
+    <div class="panel wide">
+      <div class="row-between">
+        <h2>🧍 一人公司</h2>
+        <div class="hc-pill">💵 <b id="co-cash">0</b></div>
+      </div>
+      <div class="co-stats">
+        <div class="co-stat"><span>口碑</span><b id="co-rep">50</b></div>
+        <div class="co-stat"><span>已完成</span><b id="co-done">0</b> 单</div>
+        <div class="co-stat"><span>违约</span><b id="co-fail">0</b> 单</div>
+        <div class="co-stat"><span>AI 味</span><b id="co-ai">0</b> 级</div>
+      </div>
+      <div class="co-goal">
+        <div class="dim small">目标：<b>小而美</b>（完成 15 单 · 口碑 85 · 累计营收 5000）</div>
+        <div class="co-bars">
+          <div class="co-bar"><i id="co-g1"></i><span>订单</span></div>
+          <div class="co-bar"><i id="co-g2"></i><span>口碑</span></div>
+          <div class="co-bar"><i id="co-g3"></i><span>营收</span></div>
+        </div>
+      </div>
+      <h3>进行中订单</h3>
+      <div id="co-orders" class="co-list"></div>
+      <h3>今日新订单</h3>
+      <div id="co-offers" class="co-list"></div>
+      <h3>产品线</h3>
+      <div id="co-lines" class="co-lines"></div>
+      <h3>运营</h3>
+      <div id="co-ops" class="co-ops"></div>
+    </div>
+    <button class="btn primary fixed-btn" id="co-back" type="button">回去上班</button>
+  </section>
+
+  <!-- 公司结局 -->
+  <section id="scr-cend" class="screen hidden">
+    <div class="panel wide">
+      <div class="end-badge">🏡</div>
+      <h2 id="cend-title">小而美</h2>
+      <div id="cend-lines" class="end-lines"></div>
+    </div>
+    <button class="btn primary fixed-btn" id="cend-go" type="button">继续经营</button>
+  </section>
+
   <!-- 结局 -->
   <section id="scr-ending" class="screen hidden">
     <div class="panel wide">
@@ -187,6 +238,7 @@
 <script src="js/store.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/gfx.js"></script>
+<script src="js/company.js"></script>
 <script src="js/game.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/main.js"></script>

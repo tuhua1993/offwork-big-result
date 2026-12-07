@@ -4,6 +4,24 @@
   var G = (window.G = window.G || {});
   var KEY = 'offwork_big_result_save_v1';
 
+  function blankCo() {
+    return {
+      unlocked: false,
+      cash: 0,            // 营收
+      earned: 0,          // 累计营收（用于「现金流自由」）
+      rep: 50,            // 口碑 0~100
+      ai: 0,              // AI 流水线等级 0~3
+      lines: {},          // 已开通产品线 craftId -> true
+      orders: [],         // 进行中订单
+      offer: [],          // 今日可选订单
+      offerDay: 0,        // 上次刷新订单的天
+      adCd: 0,            // 投流冷却剩余天数
+      done: 0,            // 完成订单数
+      failed: 0,          // 违约数
+      ended: false        // 是否已达成小而美
+    };
+  }
+
   function blank() {
     var crafts = {};
     G.CRAFTS.forEach(function (c) { crafts[c.id] = 0; });
@@ -14,15 +32,31 @@
       smellCarry: 0,         // 昨日结转班味
       crafts: crafts,
       results: {},           // id -> 解锁天数
-      stats: { pot: 0, print: 0, pie: 0, ontimeStreak: 0, played: 0, bestGrade: '', bestDay: 0 },
+      stats: {
+        pot: 0, print: 0, pie: 0, ontimeStreak: 0, played: 0, bestGrade: '', bestDay: 0,
+        perfect: 0, comboBest: 0, eventsSeen: {}, lastEvent: '', hardStreak: 0
+      },
       settings: { sound: true },
       tutorialDone: false,
       ended: false,
-      lastSmell: 0
+      lastSmell: 0,
+      co: blankCo()
     };
   }
 
   var data = blank();
+
+  /* 补齐缺失字段（老存档平滑升级，不丢进度） */
+  function merge(base, d) {
+    for (var k in base) {
+      if (!(k in d)) { d[k] = base[k]; continue; }
+      if (base[k] && typeof base[k] === 'object' && !Array.isArray(base[k]) &&
+          d[k] && typeof d[k] === 'object' && !Array.isArray(d[k])) {
+        merge(base[k], d[k]);
+      }
+    }
+    return d;
+  }
 
   G.store = {
     get: function () { return data; },
@@ -32,14 +66,7 @@
         var raw = window.localStorage.getItem(KEY);
         if (raw) {
           var d = JSON.parse(raw);
-          if (d && d.v === 1) {
-            var base = blank();
-            for (var k in base) { if (!(k in d)) d[k] = base[k]; }
-            for (var c in base.crafts) { if (!(c in d.crafts)) d.crafts[c] = 0; }
-            for (var s in base.stats) { if (!(s in d.stats)) d.stats[s] = base.stats[s]; }
-            for (var st in base.settings) { if (!(st in d.settings)) d.settings[st] = base.settings[st]; }
-            data = d;
-          }
+          if (d && d.v === 1) data = merge(blank(), d);
         }
       } catch (e) { data = blank(); }
       return data;

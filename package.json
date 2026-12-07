@@ -1,6 +1,6 @@
 {
   "name": "offwork-big-result",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "《下班大结果》—— 摸鱼潜行 + 大结果收集的单机解压游戏（HTML5，可直接打包 APK 上架 TapTap）",
   "private": true,
   "scripts": {
