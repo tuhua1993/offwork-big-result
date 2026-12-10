@@ -5,6 +5,7 @@
   "private": true,
   "scripts": {
     "build:web": "node scripts/build-web.js",
+    "build:h5": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/build-taptap-h5.ps1",
     "icon": "node scripts/make-icon.js",
     "smoke": "node scripts/smoke.js",
     "guard": "node scripts/guard.js",

@@ -11,7 +11,9 @@
       if (!AC) return null;
       try { ctx = new AC(); } catch (e) { return null; }
     }
-    if (ctx.state === 'suspended') { try { ctx.resume(); } catch (e) { /* noop */ } }
+    if (ctx.state === 'suspended' || ctx.state === 'interrupted') {
+      try { ctx.resume().catch(function () {}); } catch (e) { /* noop */ }
+    }
     return ctx;
   }
 

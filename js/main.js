@@ -26,14 +26,20 @@
   }
 
   function fit() {
+    var viewport = window.visualViewport;
     var sat = safeInset('top'), sab = safeInset('bottom');
-    var w = window.innerWidth, h = window.innerHeight - sat - sab;
+    var sal = safeInset('left'), sar = safeInset('right');
+    var w = (viewport ? viewport.width : window.innerWidth) - sal - sar;
+    var h = (viewport ? viewport.height : window.innerHeight) - sat - sab;
+    if (w <= 0 || h <= 0) return;
     scale = Math.min(w / C.W, h / C.H);
-    var left = (w - C.W * scale) / 2, top = sat + (h - C.H * scale) / 2;
+    var left = (viewport ? viewport.offsetLeft : 0) + sal + (w - C.W * scale) / 2;
+    var top = (viewport ? viewport.offsetTop : 0) + sat + (h - C.H * scale) / 2;
     stage.style.transform = 'translate(' + left + 'px,' + top + 'px) scale(' + scale + ')';
   }
   window.addEventListener('resize', fit);
   window.addEventListener('orientationchange', fit);
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', fit);
 
   /* ---------- 摇杆 ---------- */
   var activeId = null, ox = 0, oy = 0;
@@ -79,6 +85,7 @@
   }
   canvas.addEventListener('pointerup', endStick);
   canvas.addEventListener('pointercancel', endStick);
+  canvas.addEventListener('lostpointercapture', endStick);
   // 兜底：事件丢失 / 切后台时清理，避免摇杆卡死
   window.addEventListener('pointerup', endStick, true);
   window.addEventListener('pointercancel', endStick, true);
@@ -109,7 +116,18 @@
   var last = 0;
   var hudTimer = 0;
 
+  document.addEventListener('visibilitychange', function () {
+    keys = {};
+    endStick();
+    last = 0;
+    if (!document.hidden) fit();
+  });
+
   function frame(ts) {
+    if (document.hidden) {
+      window.requestAnimationFrame(frame);
+      return;
+    }
     var dt = (ts - last) / 1000;
     last = ts;
     if (!(dt > 0)) dt = 0.016;
@@ -140,7 +158,7 @@
 
   // 调试入口：?debug 直接跳到第 N 天
   var m = /[?&]day=(\d+)/.exec(window.location.search);
-  if (m) {
+  if (m && document.body.getAttribute('data-edition') !== 'taptap-h5') {
     var s = G.store.get();
     s.day = parseInt(m[1], 10);
     s.tutorialDone = true;

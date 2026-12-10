@@ -2,13 +2,14 @@
 html, body {
   margin: 0; padding: 0; height: 100%; overflow: hidden;
   background: #1c2026; font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
-  user-select: none; -webkit-user-select: none; touch-action: none;
+  user-select: none; -webkit-user-select: none; touch-action: manipulation;
+  overscroll-behavior: none;
 }
 #stage {
   position: absolute; left: 0; top: 0; width: 540px; height: 960px;
   transform-origin: 0 0; overflow: hidden; background: #ece6da;
 }
-#game { position: absolute; left: 0; top: 0; width: 540px; height: 960px; display: block; }
+#game { position: absolute; left: 0; top: 0; width: 540px; height: 960px; display: block; touch-action: none; }
 .hidden { display: none !important; }
 .dim { color: #7a8594; }
 .small { font-size: 13px; }
